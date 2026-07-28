@@ -139,26 +139,23 @@ export async function normalize(
     let instructions: ContractArtifact['instructions'] = [];
     let relations: readonly SourceAssemblyRelation[] = [];
     if (deployable) {
-      let decoded;
-      try {
-        // The solc metadata blob is data, not code; it is split off before
-        // decoding. solc also emits one designated INVALID (0xfe) separator
-        // between code and metadata which the source map does not cover.
-        decoded = decodeInstructions(splitDeployedBytecode(objectHex).codeHex);
-      } catch (error) {
-        throw new NormalizationError(fullyQualifiedName, String(error));
-      }
       let entries;
       try {
         entries = decodeSourceMap(sourceMap);
       } catch (error) {
         throw new NormalizationError(fullyQualifiedName, String(error));
       }
-      if (
-        entries.length === decoded.length - 1 &&
-        decoded[decoded.length - 1]?.opcode === 'INVALID'
-      ) {
-        decoded = decoded.slice(0, -1);
+      let decoded;
+      try {
+        // The solc metadata blob is split off first. The source map covers
+        // exactly the executable instructions, so it dictates how many to
+        // decode; whatever bytes follow are the data section (embedded
+        // constants such as long strings, plus the designated 0xfe
+        // separator) — data, never instructions. Decoding fewer than the
+        // map demands still fails closed below.
+        decoded = decodeInstructions(splitDeployedBytecode(objectHex).codeHex, entries.length);
+      } catch (error) {
+        throw new NormalizationError(fullyQualifiedName, String(error));
       }
       if (entries.length !== decoded.length) {
         throw new NormalizationError(

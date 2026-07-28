@@ -129,7 +129,10 @@ export function splitDeployedBytecode(objectHex: string): {
  * immediate data. Malformed hex or truncated PUSH data throws — a malformed
  * artifact must fail normalization, never render as a partial listing.
  */
-export function decodeInstructions(objectHex: string): AssemblyInstruction[] {
+export function decodeInstructions(
+  objectHex: string,
+  maxCount: number = Number.POSITIVE_INFINITY,
+): AssemblyInstruction[] {
   const hex = objectHex.startsWith('0x') ? objectHex.slice(2) : objectHex;
   if (hex.length % 2 !== 0 || /[^0-9a-fA-F]/.test(hex)) {
     throw new BytecodeDecodeError(`malformed bytecode hex (length ${hex.length})`);
@@ -138,7 +141,7 @@ export function decodeInstructions(objectHex: string): AssemblyInstruction[] {
   let pc = 0;
   let index = 0;
   const totalBytes = hex.length / 2;
-  while (pc < totalBytes) {
+  while (pc < totalBytes && index < maxCount) {
     const byte = parseInt(hex.slice(pc * 2, pc * 2 + 2), 16);
     let pushData: string | null = null;
     let size = 1;

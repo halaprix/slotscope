@@ -219,10 +219,25 @@ describe('normalize failure modes', () => {
     ).rejects.toBeInstanceOf(NormalizationError);
   });
 
-  it('rejects instruction/source-map count mismatches', async () => {
+  it('rejects a source map demanding more instructions than the code holds', async () => {
+    // Trailing code bytes beyond the map are the data section (by design);
+    // the fail-closed case is the map claiming instructions that don't exist.
     await expect(
-      normalize('job-1', 'x', base({ object: '600100', sourceMap: '0:1:0' })),
-    ).rejects.toThrow(/1 entries for 2 instructions/);
+      normalize('job-1', 'x', base({ object: '00', sourceMap: '0:1:0;;' })),
+    ).rejects.toThrow(/3 entries for 1 instructions/);
+  });
+
+  it('treats code bytes beyond the source map as a data section, not instructions', async () => {
+    // PUSH1 0x01, STOP followed by embedded constant bytes that would be a
+    // truncated PUSH20 ('73…') if decoded as code.
+    const result = await normalize(
+      'job-1',
+      'x',
+      base({ object: '60010073deadbeef', sourceMap: '0:1:0;' }),
+    );
+    const artifact = result.artifacts[0]!;
+    expect(artifact.instructions).toHaveLength(2);
+    expect(artifact.instructions.map((i) => i.opcode)).toEqual(['PUSH1', 'STOP']);
   });
 
   it('preserves unmapped (-1) entries as compiler-generated relations', async () => {

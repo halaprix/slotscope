@@ -1,4 +1,8 @@
-import { EXECUTION_ENVIRONMENT } from '@slotscope/domain';
+import {
+  DEFAULT_COMPILE_SETTINGS,
+  EXECUTION_ENVIRONMENT,
+  type CompileSettings,
+} from '@slotscope/domain';
 
 /** Every v0.1 compile presents the single source under this path. */
 export const SOURCE_PATH = 'Main.sol';
@@ -8,7 +12,10 @@ export const SOURCE_PATH = 'Main.sol';
  * import callback and no other configuration surface: source text in, exactly
  * this input out.
  */
-export function buildStandardJsonInput(sourceUtf8: string): object {
+export function buildStandardJsonInput(
+  sourceUtf8: string,
+  settings: CompileSettings = DEFAULT_COMPILE_SETTINGS,
+): object {
   return {
     language: 'Solidity',
     sources: {
@@ -16,8 +23,12 @@ export function buildStandardJsonInput(sourceUtf8: string): object {
     },
     settings: {
       evmVersion: EXECUTION_ENVIRONMENT.evmVersion,
-      optimizer: { enabled: EXECUTION_ENVIRONMENT.optimizerEnabled },
-      viaIR: EXECUTION_ENVIRONMENT.viaIR,
+      // `runs` appears only when the optimizer is on: the default input
+      // stays byte-identical to the locked v0.1 shape (golden surface).
+      optimizer: settings.optimizerEnabled
+        ? { enabled: true, runs: settings.optimizerRuns }
+        : { enabled: false },
+      viaIR: settings.viaIR,
       outputSelection: {
         '*': {
           '*': [

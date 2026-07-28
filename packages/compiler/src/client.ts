@@ -4,6 +4,7 @@ import {
   type WorkerHandle,
 } from '@slotscope/lifecycle';
 import type { SolcOutput, WorkerRequest, WorkerResponse } from './protocol.ts';
+import type { CompileSettings } from '@slotscope/domain';
 
 /** The subset of the Worker interface the client uses (injectable for tests). */
 export type WorkerLike = WorkerHandle<WorkerRequest, WorkerResponse>;
@@ -46,8 +47,12 @@ export class CompilerClient extends WorkerLifecycleClient<
     return this.#longVersion;
   }
 
-  compile(sourceUtf8: string): Promise<SolcOutput> {
-    return this.submitJob((jobId) => ({ kind: 'compile', jobId, sourceUtf8 }));
+  compile(sourceUtf8: string, settings?: CompileSettings): Promise<SolcOutput> {
+    return this.submitJob((jobId) =>
+      settings === undefined
+        ? { kind: 'compile', jobId, sourceUtf8 }
+        : { kind: 'compile', jobId, sourceUtf8, settings },
+    );
   }
 
   protected makeError(code: string, message: string): Error {

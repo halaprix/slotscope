@@ -3,6 +3,7 @@ import {
   EXECUTION_ENVIRONMENT,
   SOLC_LONG_VERSION,
   describeEnvironment,
+  type CompileSettings,
   deepFreeze,
   type CompilationResult,
   type CompilerDiagnostic,
@@ -109,7 +110,12 @@ export async function normalize(
   jobId: string,
   sourceUtf8: string,
   output: SolcOutput,
+  settings: CompileSettings = DEFAULT_COMPILE_SETTINGS,
 ): Promise<CompilationResult> {
+  const environment = describeEnvironment(settings);
+  const isDefaultSettings =
+    settings.optimizerEnabled === DEFAULT_COMPILE_SETTINGS.optimizerEnabled &&
+    settings.viaIR === DEFAULT_COMPILE_SETTINGS.viaIR;
   const sourceHash = await sha256Hex(sourceUtf8);
   const astFacts = walkContractAst(output);
   const positions = new Map(astFacts.spans.map((span) => [span.name, span.byteStart]));
@@ -171,8 +177,12 @@ export async function normalize(
     }
 
     artifacts.push({
+      // Default settings keep the historical id string (golden stability);
+      // non-default compiles hash the honest descriptor instead.
       id: await sha256Hex(
-        `${sourceHash}\n${fullyQualifiedName}\n${JSON.stringify(EXECUTION_ENVIRONMENT)}`,
+        `${sourceHash}\n${fullyQualifiedName}\n${JSON.stringify(
+          isDefaultSettings ? EXECUTION_ENVIRONMENT : environment,
+        )}`,
       ),
       fullyQualifiedName,
       contractName,
@@ -195,7 +205,7 @@ export async function normalize(
 
   return deepFreeze({
     jobId,
-    environment: describeEnvironment(DEFAULT_COMPILE_SETTINGS),
+    environment,
     compilerLongVersion: SOLC_LONG_VERSION,
     source: { id: 0, path: SOURCE_PATH, utf8: sourceUtf8, sha256: sourceHash },
     diagnostics,

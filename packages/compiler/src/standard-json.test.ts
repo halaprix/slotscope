@@ -37,3 +37,32 @@ describe('fixed Standard JSON input', () => {
     expect(SOURCE_PATH).toBe('Main.sol');
   });
 });
+
+describe('settings-aware input (V2, ADR 0004)', () => {
+  it('keeps the default input byte-identical to the locked v0.1 shape', () => {
+    expect(JSON.stringify(buildStandardJsonInput('contract A {}'))).toBe(
+      JSON.stringify(
+        buildStandardJsonInput('contract A {}', {
+          optimizerEnabled: false,
+          optimizerRuns: 200,
+          viaIR: false,
+        }),
+      ),
+    );
+    const settings = (
+      buildStandardJsonInput('contract A {}') as { settings: { optimizer: object } }
+    ).settings;
+    // `runs` must be absent when the optimizer is off (golden surface).
+    expect(settings.optimizer).toEqual({ enabled: false });
+  });
+
+  it('emits runs and viaIR honestly when requested', () => {
+    const input = buildStandardJsonInput('contract A {}', {
+      optimizerEnabled: true,
+      optimizerRuns: 999,
+      viaIR: true,
+    }) as { settings: { optimizer: object; viaIR: boolean } };
+    expect(input.settings.optimizer).toEqual({ enabled: true, runs: 999 });
+    expect(input.settings.viaIR).toBe(true);
+  });
+});

@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type CompilationResult, type SemanticResolution } from '@slotscope/domain';
+import {
+  DEFAULT_COMPILE_SETTINGS,
+  type CompilationResult,
+  type CompileSettings,
+  type SemanticResolution,
+} from '@slotscope/domain';
 import {
   CompileError,
   NormalizationError,
@@ -59,6 +64,7 @@ export function App() {
   );
   const autoCompileRef = useRef(initialSessionRef.current.session !== null);
   const [status, setStatus] = useState<CompilerStatus>('starting');
+  const [settings, setSettings] = useState<CompileSettings>(DEFAULT_COMPILE_SETTINGS);
   const [longVersion, setLongVersion] = useState<string | null>(null);
   const [source, setSource] = useState<string>(
     initialSessionRef.current.session?.project.sources[0]?.content ?? fixtureSource,
@@ -121,9 +127,9 @@ export function App() {
     setSolveTimeMs(null);
     try {
       jobCounterRef.current += 1;
-      const raw = await client.compile(source);
+      const raw = await client.compile(source, settings);
       performance.mark('ss:worker-done');
-      const normalized = await normalize(`job-${jobCounterRef.current}`, source, raw);
+      const normalized = await normalize(`job-${jobCounterRef.current}`, source, raw, settings);
       performance.mark('ss:normalize-done');
       setResult(normalized);
       requestAnimationFrame(() => {
@@ -189,8 +195,13 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
 
+  const resultUsesDefaults =
+    result !== null &&
+    result.environment.optimizerEnabled === DEFAULT_COMPILE_SETTINGS.optimizerEnabled &&
+    result.environment.viaIR === DEFAULT_COMPILE_SETTINGS.viaIR;
+
   function handleShare() {
-    if (result === null) return;
+    if (result === null || !resultUsesDefaults) return;
     const session = buildSession({
       sourceUtf8: result.source.utf8,
       selectedContract: selected?.fullyQualifiedName ?? null,
@@ -271,6 +282,9 @@ export function App() {
     <main data-effective-motion={effective}>
       <InstrumentHeader
         status={status}
+        settings={settings}
+        onSettings={setSettings}
+        resultEnvironment={result?.environment ?? null}
         hasResult={result !== null}
         longVersion={longVersion}
         generations={generations}
@@ -386,7 +400,12 @@ export function App() {
 
           <section aria-label="Share" className="ss-pane">
             <h2>Share</h2>
-            <button type="button" onClick={handleShare}>
+            {!resultUsesDefaults && (
+              <p className="ss-share-note">
+                Sharing non-default compiler settings arrives with session schema v2.
+              </p>
+            )}
+            <button type="button" onClick={handleShare} disabled={!resultUsesDefaults}>
               Copy share link
             </button>
             {shareUrl !== null && (

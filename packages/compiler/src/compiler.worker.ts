@@ -64,7 +64,7 @@ scope.onmessage = (event: MessageEvent<WorkerRequest>) => {
     return;
   }
   try {
-    const input = JSON.stringify(buildStandardJsonInput(request.sourceUtf8));
+    const input = JSON.stringify(buildStandardJsonInput(request.sourceUtf8, request.settings));
     const outputJson = compileStandardJson(input, 0, 0);
     post({ kind: 'result', jobId: request.jobId, outputJson });
   } catch (error) {

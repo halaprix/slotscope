@@ -3,10 +3,14 @@
  * compiler subsystem, not a public adapter seam.
  */
 
+import type { CompileSettings } from '@slotscope/domain';
+
 export interface CompileRequest {
   kind: 'compile';
   jobId: number;
   sourceUtf8: string;
+  /** Absent means the locked defaults (back-compat with v0.x callers). */
+  settings?: CompileSettings;
 }
 
 export type WorkerRequest = CompileRequest;

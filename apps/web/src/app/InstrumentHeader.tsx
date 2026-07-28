@@ -1,8 +1,16 @@
-import { EXECUTION_ENVIRONMENT } from '@slotscope/domain';
+import {
+  EXECUTION_ENVIRONMENT,
+  type CompileSettings,
+  type EnvironmentDescriptor,
+} from '@slotscope/domain';
 import type { CompilerStatus } from '@slotscope/compiler';
 
 export interface InstrumentHeaderProps {
   status: CompilerStatus;
+  settings: CompileSettings;
+  onSettings: (settings: CompileSettings) => void;
+  /** Environment of the LATCHED result (what actually compiled), if any. */
+  resultEnvironment: EnvironmentDescriptor | null;
   hasResult: boolean;
   longVersion: string | null;
   generations: number;
@@ -38,6 +46,9 @@ function chipLabel(status: CompilerStatus, hasResult: boolean): string {
 export function InstrumentHeader({
   status,
   hasResult,
+  settings,
+  onSettings,
+  resultEnvironment,
   longVersion,
   generations,
   deployedBytes,
@@ -70,7 +81,16 @@ export function InstrumentHeader({
         </div>
         <div>
           <dt>Target</dt>
-          <dd>{EXECUTION_ENVIRONMENT.evmVersion} · optimizer off · via-IR off</dd>
+          <dd>
+            {EXECUTION_ENVIRONMENT.evmVersion} ·{' '}
+            {resultEnvironment === null
+              ? 'not compiled yet'
+              : `optimizer ${
+                  resultEnvironment.optimizerEnabled
+                    ? `on (${resultEnvironment.optimizerRuns} runs)`
+                    : 'off'
+                } · via-IR ${resultEnvironment.viaIR ? 'on' : 'off'}`}
+          </dd>
         </div>
         <div>
           <dt>Bytecode</dt>
@@ -85,6 +105,45 @@ export function InstrumentHeader({
       </dl>
 
       <div className="ss-header-controls">
+        <fieldset className="ss-settings" data-testid="compile-settings">
+          <legend className="visually-hidden">Compiler settings</legend>
+          <label className="ss-settings-toggle">
+            <input
+              type="checkbox"
+              checked={settings.optimizerEnabled}
+              onChange={(event) =>
+                onSettings({ ...settings, optimizerEnabled: event.target.checked })
+              }
+            />{' '}
+            Optimizer
+          </label>
+          {settings.optimizerEnabled && (
+            <label className="ss-settings-runs">
+              runs{' '}
+              <input
+                type="number"
+                min={1}
+                max={10_000_000}
+                value={settings.optimizerRuns}
+                aria-label="Optimizer runs"
+                onChange={(event) => {
+                  const runs = Number(event.target.value);
+                  if (Number.isInteger(runs) && runs >= 1) {
+                    onSettings({ ...settings, optimizerRuns: runs });
+                  }
+                }}
+              />
+            </label>
+          )}
+          <label className="ss-settings-toggle">
+            <input
+              type="checkbox"
+              checked={settings.viaIR}
+              onChange={(event) => onSettings({ ...settings, viaIR: event.target.checked })}
+            />{' '}
+            via-IR
+          </label>
+        </fieldset>
         <label className="ss-motion-toggle">
           <input
             type="checkbox"

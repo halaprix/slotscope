@@ -5,6 +5,13 @@ export {
   type ExecutionEnvironment,
 } from './environment.ts';
 export { canonicalJson } from './canonical.ts';
+export type {
+  CallRequest,
+  DeployRequest,
+  ExecutionResult,
+  ExecutionStep,
+  ExecutorAdapter,
+} from './executor.ts';
 export { deepFreeze } from './freeze.ts';
 export type {
   AssemblyInstruction,

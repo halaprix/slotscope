@@ -23,6 +23,7 @@ export function buildStandardJsonInput(sourceUtf8: string): object {
           '*': [
             'abi',
             'storageLayout',
+            'evm.bytecode.object',
             'evm.deployedBytecode.object',
             'evm.deployedBytecode.opcodes',
             'evm.deployedBytecode.sourceMap',

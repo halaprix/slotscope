@@ -1,0 +1,92 @@
+{
+  "environment": {
+    "browserVersion": "151.0.7922.34",
+    "cpuModel": "AMD Ryzen 7 7840HS with Radeon 780M Graphics",
+    "cpuCount": 16,
+    "totalMemBytes": 32249393152,
+    "platform": "linux",
+    "nodeVersion": "v24.18.0",
+    "fixtureSourceHash": "sha256:68db49e4e841669533e61e70a4f54d5c312824722e618cb12b606ec48bb940f0",
+    "solcVersion": "0.8.36+commit.8a079791.Emscripten.clang",
+    "limitMs": 2000,
+    "viewport": "1440x900@1"
+  },
+  "samples": [
+    {
+      "coldStartupMs": 643,
+      "actionToPaintMs": 135.10000002384186,
+      "workerMs": 101,
+      "normalizeMs": 3.5,
+      "renderMs": 30.600000023841858
+    },
+    {
+      "coldStartupMs": 621.3000000119209,
+      "actionToPaintMs": 136.39999997615814,
+      "workerMs": 101.19999998807907,
+      "normalizeMs": 3.5,
+      "renderMs": 31.69999998807907
+    },
+    {
+      "coldStartupMs": 622.2999999523163,
+      "actionToPaintMs": 135.79999995231628,
+      "workerMs": 102.09999996423721,
+      "normalizeMs": 4,
+      "renderMs": 29.69999998807907
+    },
+    {
+      "coldStartupMs": 594,
+      "actionToPaintMs": 127.5,
+      "workerMs": 95.60000002384186,
+      "normalizeMs": 3.399999976158142,
+      "renderMs": 28.5
+    },
+    {
+      "coldStartupMs": 617.1999999880791,
+      "actionToPaintMs": 131.80000001192093,
+      "workerMs": 97.70000004768372,
+      "normalizeMs": 4,
+      "renderMs": 30.099999964237213
+    },
+    {
+      "coldStartupMs": 651.7000000476837,
+      "actionToPaintMs": 141.89999997615814,
+      "workerMs": 103.89999997615814,
+      "normalizeMs": 3.199999988079071,
+      "renderMs": 34.80000001192093
+    },
+    {
+      "coldStartupMs": 645.9000000357628,
+      "actionToPaintMs": 140.80000001192093,
+      "workerMs": 106.40000003576279,
+      "normalizeMs": 4.300000011920929,
+      "renderMs": 30.099999964237213
+    },
+    {
+      "coldStartupMs": 665.5999999642372,
+      "actionToPaintMs": 136,
+      "workerMs": 101.19999998807907,
+      "normalizeMs": 4.800000011920929,
+      "renderMs": 30
+    },
+    {
+      "coldStartupMs": 623.1000000238419,
+      "actionToPaintMs": 134.19999998807907,
+      "workerMs": 95.5,
+      "normalizeMs": 3.699999988079071,
+      "renderMs": 35
+    },
+    {
+      "coldStartupMs": 634,
+      "actionToPaintMs": 135.5,
+      "workerMs": 99.69999998807907,
+      "normalizeMs": 4.100000023841858,
+      "renderMs": 31.69999998807907
+    }
+  ],
+  "verdict": {
+    "pass": true,
+    "p95ActionToPaintMs": 141.89999997615814,
+    "p95ColdStartupMs": 665.5999999642372,
+    "breaches": []
+  }
+}

@@ -18,6 +18,7 @@
     "fixtures:verify": "node scripts/verify-fixtures.ts",
     "build:check": "node scripts/check-bundle.ts",
     "benchmark:v0.1": "node scripts/benchmark-report.ts",
+    "release:verify": "node scripts/release-verify.ts",
     "deps:policy": "node scripts/check-dependency-policy.ts",
     "build": "pnpm --filter @slotscope/web build"
   },

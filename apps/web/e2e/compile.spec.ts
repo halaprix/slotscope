@@ -61,6 +61,20 @@ test('compiles the public fixture twice with a responsive main thread', async ({
   expect(externalRequests).toEqual([]);
 });
 
+test('compiles offline after load: the compiler is fully bundled', async ({ page, context }) => {
+  await page.goto('/');
+  await expect(page.locator('[role="status"]')).toHaveAttribute('data-status', 'ready', {
+    timeout: 60_000,
+  });
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Compile' }).click();
+  await expect(page.getByRole('region', { name: 'Assembly' })).toContainText(
+    'Main.sol:PackedInheritance',
+    { timeout: 60_000 },
+  );
+  await context.setOffline(false);
+});
+
 test('invalid source returns solc diagnostics and no artifacts', async ({ page }) => {
   await page.goto('/');
   const status = page.locator('[role="status"]');

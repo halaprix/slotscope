@@ -16,6 +16,7 @@
     "zod": "4.4.3"
   },
   "devDependencies": {
+    "@noble/hashes": "2.2.0",
     "@slotscope/compiler": "workspace:*",
     "@types/node": "24.13.3",
     "solc": "0.8.36",

@@ -1,0 +1,116 @@
+/**
+ * Golden derivations for every shipped challenge: the expected answers are
+ * derived through the real compiler + executor and cross-checked against
+ * independent keccak math, so content rot fails CI (ADR 0004 §3).
+ */
+import { keccak_256 } from '@noble/hashes/sha3.js';
+import { SOURCE_PATH, buildStandardJsonInput } from '@slotscope/compiler';
+import type { ChallengeDefinition, ContractArtifact } from '@slotscope/domain';
+import { bytesToHex, hexToBytes, toWordHex, trimHexZeros } from '@slotscope/domain';
+import { createCancunExecutor, encodeCall, functionSignature } from '@slotscope/executor';
+import type { AbiFunction } from '@slotscope/executor';
+import solc from 'solc';
+import { describe, expect, it } from 'vitest';
+import { CHALLENGES } from './content.ts';
+import { deriveExpected, type RunCalls } from './engine.ts';
+
+function compileArtifact(challenge: ChallengeDefinition): ContractArtifact {
+  const base = buildStandardJsonInput(challenge.sourceUtf8) as { settings: object };
+  const input = {
+    ...base,
+    settings: {
+      ...base.settings,
+      outputSelection: {
+        '*': { [challenge.contractName]: ['abi', 'storageLayout', 'evm.bytecode.object'] },
+      },
+    },
+  };
+  const output = JSON.parse(solc.compile(JSON.stringify(input))) as {
+    contracts?: Record<string, Record<string, never>>;
+  };
+  const raw = output.contracts?.[SOURCE_PATH]?.[challenge.contractName] as {
+    abi: ContractArtifact['abi'];
+    storageLayout: ContractArtifact['storageLayout'];
+    evm: { bytecode: { object: string } };
+  };
+  expect(raw).toBeDefined();
+  return {
+    id: challenge.id,
+    fullyQualifiedName: `${SOURCE_PATH}:${challenge.contractName}`,
+    contractName: challenge.contractName,
+    deployable: true,
+    deployedByteLength: 0,
+    creationBytecodeHex: raw.evm.bytecode.object,
+    abi: raw.abi,
+    instructions: [],
+    relations: [],
+    storageLayout: raw.storageLayout,
+  };
+}
+
+function makeRunner(artifact: ContractArtifact): RunCalls {
+  return async (calls) => {
+    const executor = createCancunExecutor();
+    const deployed = await executor.deploy({ creationBytecodeHex: artifact.creationBytecodeHex });
+    expect(deployed.success).toBe(true);
+    let last = null;
+    for (const call of calls) {
+      const fn = artifact.abi.find(
+        (item) =>
+          (item as AbiFunction).type === 'function' &&
+          functionSignature(item as AbiFunction) === call.fn,
+      ) as AbiFunction | undefined;
+      expect(fn, `fn ${call.fn}`).toBeDefined();
+      last = await executor.call(
+        { toHex: deployed.createdAddressHex!, dataHex: encodeCall(fn!, call.args as string[]) },
+        { captureTrace: true },
+      );
+      expect(last.success).toBe(true);
+    }
+    expect(last?.observations).not.toBeNull();
+    return last!.observations!;
+  };
+}
+
+async function derived(id: string): Promise<string> {
+  const challenge = CHALLENGES.find((candidate) => candidate.id === id)!;
+  const artifact = compileArtifact(challenge);
+  return deriveExpected(challenge, artifact, makeRunner(artifact));
+}
+
+describe('shipped challenge goldens (V7)', () => {
+  it('ships exactly six challenges across the two launch tracks', () => {
+    expect(CHALLENGES).toHaveLength(6);
+    expect(CHALLENGES.filter((challenge) => challenge.track === 'layout')).toHaveLength(3);
+    expect(CHALLENGES.filter((challenge) => challenge.track === 'derivation')).toHaveLength(3);
+  });
+
+  it('layout-1: c starts slot 1 (packing)', async () => {
+    expect(await derived('layout-1-packing')).toBe('1');
+  });
+
+  it('layout-2: d starts slot 2 (packing across the inheritance boundary)', async () => {
+    expect(await derived('layout-2-inheritance')).toBe('2');
+  });
+
+  it('layout-3: small starts slot 3 (one slot per Pair)', async () => {
+    expect(await derived('layout-3-static-array')).toBe('3');
+  });
+
+  it('deriv-1: the mapping write resolves to its exact label', async () => {
+    expect(await derived('deriv-1-mapping')).toBe(`balances[0x${'aa'.repeat(20)}]`);
+  });
+
+  it('deriv-2: arr[2] lives at keccak256(slot 0) + 2 — cross-checked independently', async () => {
+    const dataStart = BigInt(`0x${bytesToHex(keccak_256(hexToBytes(toWordHex(0n))))}`);
+    expect(await derived('deriv-2-array-stride')).toBe(
+      `0x${trimHexZeros(toWordHex(dataStart + 2n))}`,
+    );
+  });
+
+  it('deriv-3: the unresolved assembly write is the measured 3-word keccak', async () => {
+    const input = hexToBytes(toWordHex(0xdeadn) + toWordHex(0xbeefn) + toWordHex(0xf00dn));
+    const expected = `0x${trimHexZeros(bytesToHex(keccak_256(input)))}`;
+    expect(await derived('deriv-3-unresolved')).toBe(expected);
+  });
+});

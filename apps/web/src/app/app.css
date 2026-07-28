@@ -1033,3 +1033,27 @@ input[readonly] {
   display: grid;
   gap: 3px;
 }
+
+/* Long semantic labels wrap inside the pane instead of overflowing. */
+.ss-obs {
+  overflow: hidden;
+}
+
+.ss-obs-head code,
+.ss-runtime-group code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.ss-obs-head > button {
+  max-width: 100%;
+}
+
+.ss-obs-head > button code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ss-obs-details {
+  margin-left: var(--ss-space-2);
+}

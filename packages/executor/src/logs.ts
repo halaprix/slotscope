@@ -7,7 +7,7 @@
 import { keccak_256 } from '@noble/hashes/sha3.js';
 import type { LogObservation } from '@slotscope/domain';
 import { bytesToHex, wordToBigInt } from '@slotscope/domain';
-import { displayStaticWord, isSupportedStaticType } from './abi.ts';
+import { displayStaticWord, isCanonicalStaticWord, isSupportedStaticType } from './abi.ts';
 import type { CapturedStep } from './trace.ts';
 
 export function analyzeLogs(captured: readonly CapturedStep[]): LogObservation[] {
@@ -91,6 +91,9 @@ export function decodeEventLog(
       if (input.indexed) {
         const topic = log.topicsHex[topicAt]!;
         topicAt += 1;
+        if (isSupportedStaticType(input.type) && !isCanonicalStaticWord(input.type, topic)) {
+          return null; // noncanonical bits under a matching signature: raw
+        }
         fields.push({
           name: input.name,
           type: input.type,
@@ -102,6 +105,7 @@ export function decodeEventLog(
       } else {
         const wordHex = log.dataHex.slice(dataWord * 64, (dataWord + 1) * 64);
         dataWord += 1;
+        if (!isCanonicalStaticWord(input.type, wordHex)) return null;
         fields.push({
           name: input.name,
           type: input.type,

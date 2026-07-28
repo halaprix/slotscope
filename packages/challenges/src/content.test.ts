@@ -119,3 +119,68 @@ describe('shipped challenge goldens (V7)', () => {
     expect(await derived('deriv-3-unresolved')).toBe(expected);
   });
 });
+
+/**
+ * Prose-fact pins (ADR 0004 §3): every concrete number cited in a prompt,
+ * hint, or explanation is asserted here from the compiled layout — a solc
+ * change that moves any of them fails CI before the prose can mislead.
+ */
+describe('prose facts are pinned to the compiled layout', () => {
+  function layoutOf(id: string) {
+    const challenge = CHALLENGES.find((candidate) => candidate.id === id)!;
+    const artifact = compileArtifact(challenge);
+    const entries = new Map(
+      artifact.storageLayout!.storage.map((entry) => [
+        entry.label,
+        { slot: entry.slot, offset: entry.offset, type: entry.type },
+      ]),
+    );
+    return { entries, types: artifact.storageLayout!.types! };
+  }
+
+  it('layout-1: a@0+0, b@0+16 (16+8=24 used), c@1, d@2', () => {
+    const { entries } = layoutOf('layout-1-packing');
+    expect(entries.get('a')).toMatchObject({ slot: '0', offset: 0 });
+    expect(entries.get('b')).toMatchObject({ slot: '0', offset: 16 });
+    expect(entries.get('c')).toMatchObject({ slot: '1', offset: 0 });
+    expect(entries.get('d')).toMatchObject({ slot: '2', offset: 0 });
+  });
+
+  it('layout-2: a@0, b@1+0, c packs at 1+16 across the boundary, d@2', () => {
+    const { entries } = layoutOf('layout-2-inheritance');
+    expect(entries.get('a')).toMatchObject({ slot: '0', offset: 0 });
+    expect(entries.get('b')).toMatchObject({ slot: '1', offset: 0 });
+    expect(entries.get('c')).toMatchObject({ slot: '1', offset: 16 });
+    expect(entries.get('d')).toMatchObject({ slot: '2', offset: 0 });
+  });
+
+  it('layout-3: one slot per Pair (ps@0, 96 bytes), small@3 spanning 2 slots', () => {
+    const { entries, types } = layoutOf('layout-3-static-array');
+    const ps = entries.get('ps')!;
+    const small = entries.get('small')!;
+    expect(ps).toMatchObject({ slot: '0' });
+    expect(types[ps.type]!.numberOfBytes).toBe('96'); // 3 Pairs × 1 slot
+    expect(small).toMatchObject({ slot: '3', offset: 0 });
+    expect(types[small.type]!.numberOfBytes).toBe('64'); // 5×uint64 → 2 slots
+  });
+
+  it('deriv-1: balances is declared at slot 1 (the prose keccak base)', () => {
+    const { entries } = layoutOf('deriv-1-mapping');
+    expect(entries.get('total')).toMatchObject({ slot: '0' });
+    expect(entries.get('balances')).toMatchObject({ slot: '1' });
+  });
+
+  it('deriv-2: arr is declared at slot 0 with one-slot stride elements', () => {
+    const { entries, types } = layoutOf('deriv-2-array-stride');
+    const arr = entries.get('arr')!;
+    expect(arr).toMatchObject({ slot: '0' });
+    expect(types[arr.type]!.base).toBe('t_uint256'); // 32-byte stride
+  });
+
+  it('deriv-3: the assembly write stores the value 42 the prose cites', async () => {
+    const challenge = CHALLENGES.find((candidate) => candidate.id === 'deriv-3-unresolved')!;
+    const artifact = compileArtifact(challenge);
+    const { observations } = await makeRunner(artifact)([{ fn: 'stash()', args: [] }]);
+    expect(BigInt(`0x${observations.storage[0]!.valueHex!}`)).toBe(42n);
+  });
+});

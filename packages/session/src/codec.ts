@@ -63,7 +63,16 @@ function boundedInflate(compressed: Uint8Array): Uint8Array {
     chunks.push(chunk);
   });
   try {
-    inflator.push(compressed, true);
+    // fflate's sync push inflates its WHOLE input before calling ondata —
+    // pushing the payload in small slices bounds each allocation to about
+    // sliceSize × max-deflate-ratio (~1 MB) and lets the cap abort early.
+    const SLICE = 1024;
+    for (let offset = 0; offset < compressed.length; offset += SLICE) {
+      inflator.push(
+        compressed.subarray(offset, offset + SLICE),
+        offset + SLICE >= compressed.length,
+      );
+    }
   } catch (error) {
     if (error instanceof SessionDecodeError) throw error;
     throw new SessionDecodeError('inflate', 'payload does not inflate');

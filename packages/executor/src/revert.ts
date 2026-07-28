@@ -43,7 +43,13 @@ function decodeAbiString(argsHex: string): string | null {
   const offset = Number(wordToBigInt(argsHex.slice(0, 64)));
   if (offset !== 32) return null;
   const length = Number(wordToBigInt(argsHex.slice(64, 128)));
-  if (!Number.isSafeInteger(length) || argsHex.length < 128 + length * 2) return null;
+  if (!Number.isSafeInteger(length)) return null;
+  // Canonical shape exactly: data padded up to a word boundary, all-zero
+  // padding, nothing after. Anything else is not solc's Error(string).
+  const paddedChars = Math.ceil((length * 2) / 64) * 64;
+  if (argsHex.length !== 128 + paddedChars) return null;
+  const padding = argsHex.slice(128 + length * 2);
+  if (!/^0*$/.test(padding)) return null;
   return new TextDecoder().decode(hexToBytes(argsHex.slice(128, 128 + length * 2)));
 }
 

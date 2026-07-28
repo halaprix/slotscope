@@ -183,7 +183,10 @@ export function ExecutePane({
           fn.inputs.forEach((_, i) => {
             setArgs((prev) => ({ ...prev, [`${fn.name}:${i}`]: call.args[i] ?? '' }));
           });
-          await handleCall(fn, call.args, deployedAddress);
+          // Any failure stops the replay honestly — later calls would run
+          // against state the shared session never produced.
+          const succeeded = await handleCall(fn, call.args, deployedAddress);
+          if (!succeeded) break;
         }
         if (replay.cursor !== null) setCursor(replay.cursor);
       } finally {
@@ -229,12 +232,16 @@ export function ExecutePane({
     return null;
   }
 
-  async function handleCall(fn: AbiFunction, explicitValues?: string[], toAddress?: string) {
+  async function handleCall(
+    fn: AbiFunction,
+    explicitValues?: string[],
+    toAddress?: string,
+  ): Promise<boolean> {
     const client = clientRef.current;
     // State updates land after this closure was created (replay): the
     // caller passes the fresh address explicitly in that path.
     const target = toAddress ?? address;
-    if (client === null || target === null || artifact === null) return;
+    if (client === null || target === null || artifact === null) return false;
     setErrorText(null);
     setProgress(0);
     setTrace(null);
@@ -277,10 +284,12 @@ export function ExecutePane({
         stepCount: result.steps.length,
         errorMessage: result.errorMessage,
       });
+      return result.success;
     } catch (error) {
-      if (error instanceof ExecutionError && error.code === 'cancelled') return;
+      if (error instanceof ExecutionError && error.code === 'cancelled') return false;
       setErrorText(String(error));
     }
+    return false;
   }
 
   function handleAbort() {

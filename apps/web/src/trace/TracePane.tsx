@@ -33,8 +33,11 @@ export function TracePane({
   cursor,
   onCursor,
 }: TracePaneProps) {
-  const step = trace.steps[cursor];
-  const state = useMemo(() => replayToCursor(trace, cursor), [trace, cursor]);
+  // A restored session may carry any cursor the schema allows — clamp to
+  // the trace we actually have before ANY replay math can range-error.
+  const boundedCursor = Math.min(Math.max(cursor, 0), trace.stepCount - 1);
+  const step = trace.steps[boundedCursor];
+  const state = useMemo(() => replayToCursor(trace, boundedCursor), [trace, boundedCursor]);
   if (step === undefined) return null;
 
   return (
@@ -46,18 +49,18 @@ export function TracePane({
           recorded.
         </p>
       )}
-      <TraceScrubber trace={trace} cursor={cursor} onCursor={onCursor} />
+      <TraceScrubber trace={trace} cursor={boundedCursor} onCursor={onCursor} />
       <MachineStatePanes
         state={state}
         calldataHex={calldataHex}
         returnDataHex={returnDataHex}
-        atEnd={cursor === trace.stepCount - 1}
+        atEnd={boundedCursor === trace.stepCount - 1}
       />
       {observations !== null && observations.storage.length > 0 && (
         <ObservationList
           observations={observations}
           resolutions={resolutions}
-          cursor={cursor}
+          cursor={boundedCursor}
           onCursor={onCursor}
         />
       )}

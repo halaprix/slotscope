@@ -125,6 +125,40 @@ export interface DecodedValue {
   readonly display: string;
 }
 
+/**
+ * Is this 32-byte word a CANONICAL encoding of the static type? Assembly can
+ * emit any bits under any signature; presenting a noncanonical word as a
+ * decoded value would fabricate meaning (bool 2 is not "true").
+ */
+export function isCanonicalStaticWord(type: string, wordHex: string): boolean {
+  if (wordHex.length !== 64) return false;
+  const value = BigInt(`0x${wordHex}`);
+  const uintMatch = UINT.exec(type);
+  if (uintMatch !== null) {
+    const bits = BigInt(uintMatch[1] ?? '256');
+    return value < 1n << bits;
+  }
+  const intMatch = INT.exec(type);
+  if (intMatch !== null) {
+    const bits = BigInt(intMatch[1] ?? '256');
+    if (bits === 256n) return true;
+    // Upper bits must all equal the sign bit (canonical sign extension).
+    const signBit = (value >> (bits - 1n)) & 1n;
+    const upper = value >> bits;
+    const mask = (1n << (256n - bits)) - 1n;
+    return signBit === 0n ? upper === 0n : upper === mask;
+  }
+  if (type === 'bool') return value === 0n || value === 1n;
+  if (type === 'address') return value < 1n << 160n;
+  const bytesMatch = BYTES_N.exec(type);
+  if (bytesMatch !== null) {
+    const size = parseInt(bytesMatch[1]!, 10);
+    // Left-aligned: everything after the declared width must be zero.
+    return /^0*$/.test(wordHex.slice(size * 2));
+  }
+  return false;
+}
+
 /** One static 32-byte word rendered for humans (shared by returns/events). */
 export function displayStaticWord(type: string, wordHex: string): string {
   const value = BigInt(`0x${wordHex}`);

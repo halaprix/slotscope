@@ -12,7 +12,13 @@ export type WorkerLike = WorkerHandle<WorkerRequest, WorkerResponse>;
 export type CompilerStatus = LifecycleStatus<'compiling'>;
 
 export type CompileErrorCode =
-  'superseded' | 'cancelled' | 'compile-crash' | 'worker-error' | 'fatal' | 'disposed';
+  | 'superseded'
+  | 'cancelled'
+  | 'compile-crash'
+  | 'worker-error'
+  | 'fatal'
+  | 'disposed'
+  | 'settings-mismatch';
 
 export class CompileError extends Error {
   readonly code: CompileErrorCode;
@@ -72,6 +78,8 @@ export class CompilerClient extends WorkerLifecycleClient<
   protected handleMessage(message: WorkerResponse): void {
     switch (message.kind) {
       case 'ready':
+        // A (re)started worker means prior generations' jobs are dead.
+        this.#requestedSettings.clear();
         this.#longVersion = message.longVersion;
         this.markReady(message.longVersion);
         return;
@@ -94,9 +102,12 @@ export class CompilerClient extends WorkerLifecycleClient<
         return;
       }
       case 'error':
+        this.#requestedSettings.delete(message.jobId);
         this.failJob(message.jobId, 'compile-crash', message.message);
         return;
       case 'fatal':
+        // The worker is gone; every in-flight job's bookkeeping goes with it.
+        this.#requestedSettings.clear();
         this.fatal(`${message.code}: ${message.message}`);
         return;
     }

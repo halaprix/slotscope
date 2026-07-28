@@ -1,5 +1,5 @@
 import type { RawStorageLayout } from '@slotscope/domain';
-import { createCancunExecutor, encodeCall, toWordHex, type AbiFunction } from '@slotscope/executor';
+import { createCancunExecutor, encodeCall, type AbiFunction } from '@slotscope/executor';
 import { compileCreationBytecode } from '@slotscope/executor/testing';
 import solc from 'solc';
 import { describe, expect, it } from 'vitest';

@@ -1,6 +1,8 @@
 import {
+  DEFAULT_COMPILE_SETTINGS,
   EXECUTION_ENVIRONMENT,
   SOLC_LONG_VERSION,
+  describeEnvironment,
   deepFreeze,
   type CompilationResult,
   type CompilerDiagnostic,
@@ -193,7 +195,7 @@ export async function normalize(
 
   return deepFreeze({
     jobId,
-    environment: EXECUTION_ENVIRONMENT,
+    environment: describeEnvironment(DEFAULT_COMPILE_SETTINGS),
     compilerLongVersion: SOLC_LONG_VERSION,
     source: { id: 0, path: SOURCE_PATH, utf8: sourceUtf8, sha256: sourceHash },
     diagnostics,

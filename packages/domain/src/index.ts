@@ -42,6 +42,18 @@ export type {
   ResolvedValue,
   SemanticResolution,
 } from './semantics.ts';
+export {
+  DEFAULT_COMPILE_SETTINGS,
+  describeEnvironment,
+  type CompileSettings,
+  type EnvironmentDescriptor,
+} from './environment.ts';
+export type {
+  ChallengeDefinition,
+  ChallengeQuestion,
+  ChallengeTrack,
+  ComprehensionCheck,
+} from './challenges.ts';
 export { Utf8IndexMap } from './text-index.ts';
 export {
   bytesToHex,

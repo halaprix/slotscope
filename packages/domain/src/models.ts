@@ -1,4 +1,4 @@
-import type { ExecutionEnvironment } from './environment.ts';
+import type { EnvironmentDescriptor } from './environment.ts';
 
 /** Normalized, ordered solc diagnostic (UTF-8 byte offsets, as solc reports). */
 export interface CompilerDiagnostic {
@@ -100,7 +100,7 @@ export interface ContractArtifact {
 
 export interface CompilationResult {
   readonly jobId: string;
-  readonly environment: ExecutionEnvironment;
+  readonly environment: EnvironmentDescriptor;
   readonly compilerLongVersion: '0.8.36+commit.8a079791.Emscripten.clang';
   readonly source: {
     readonly id: number;

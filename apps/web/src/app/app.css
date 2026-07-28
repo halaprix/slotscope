@@ -153,6 +153,19 @@
   outline-offset: 2px;
 }
 
+.ss-revert {
+  display: grid;
+  gap: 4px;
+}
+
+.ss-revert-decoded,
+.ss-revert-origin {
+  font-family: var(--ss-font-mono);
+  font-size: var(--ss-font-size-micro);
+  color: var(--ss-color-label);
+  margin: 0;
+}
+
 .ss-share-note {
   font-size: var(--ss-font-size-micro);
   color: var(--ss-color-fg-muted);

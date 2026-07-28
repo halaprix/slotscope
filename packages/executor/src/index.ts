@@ -38,3 +38,4 @@ export {
 export { stepNext, stepOut, stepOver, stepPrev } from './step-modes.ts';
 export { analyzeCapture, renderSlotExpr } from './observations.ts';
 export { strip0x, toWordHex } from './hex.ts';
+export { analyzeRevert, type RevertForensics, type RevertKind } from './revert.ts';

@@ -8,6 +8,7 @@ import type {
 import { resolveAccesses } from '@slotscope/semantics';
 import {
   ExecutionError,
+  analyzeRevert,
   createExecutionClient,
   decodeOutputs,
   encodeCall,
@@ -17,6 +18,7 @@ import {
   type DecodedValue,
   type ExecutionClient,
   type ExecutionStatus,
+  type RevertForensics,
 } from '@slotscope/executor';
 import ExecutionWorker from '@slotscope/executor/worker?worker';
 import { TracePane } from '../trace/TracePane';
@@ -31,6 +33,7 @@ const STATUS_TEXT: Record<ExecutionStatus, string> = {
 };
 
 interface CallOutcome {
+  forensics: RevertForensics | null;
   fnName: string;
   success: boolean;
   decoded: DecodedValue[];
@@ -250,6 +253,9 @@ export function ExecutePane({
       setOutcome({
         fnName: fn.name,
         success: result.success,
+        forensics: result.success
+          ? null
+          : analyzeRevert(result.steps, result.returnDataHex, result.errorMessage),
         decoded: result.success ? decodeOutputs(fn, result.returnDataHex) : [],
         returnDataHex: result.returnDataHex,
         gasUsed: result.gasUsed,
@@ -388,7 +394,59 @@ export function ExecutePane({
               <p>No return data.</p>
             )
           ) : (
-            <p role="alert">{outcome.errorMessage}</p>
+            <div data-testid="revert-forensics" className="ss-revert">
+              <p role="alert">{outcome.errorMessage}</p>
+              {outcome.forensics !== null && (
+                <>
+                  <p className="ss-revert-decoded">
+                    {outcome.forensics.kind === 'error-string' && (
+                      <>
+                        revert reason:{' '}
+                        <span className="ss-measured">&quot;{outcome.forensics.decoded}&quot;</span>
+                      </>
+                    )}
+                    {outcome.forensics.kind === 'panic' && (
+                      <span className="ss-measured">{outcome.forensics.decoded}</span>
+                    )}
+                    {outcome.forensics.kind === 'custom-error' && (
+                      <>
+                        <span className="ss-measured">{outcome.forensics.decoded}</span> — not in
+                        this ABI; raw data below
+                      </>
+                    )}
+                    {outcome.forensics.kind === 'empty' && 'revert() with no returndata'}
+                    {outcome.forensics.kind === 'halt' &&
+                      `halted without REVERT: ${outcome.forensics.decoded ?? 'unknown cause'}`}
+                    {outcome.forensics.kind === 'raw' && 'unparseable returndata (raw below)'}
+                  </p>
+                  {(outcome.forensics.kind === 'custom-error' ||
+                    outcome.forensics.kind === 'raw') && (
+                    <code className="ss-trace-data">0x{outcome.forensics.returnDataHex}</code>
+                  )}
+                  {outcome.forensics.step !== null && (
+                    <p className="ss-revert-origin">
+                      at step #{outcome.forensics.step.stepIndex} ·{' '}
+                      <span className="ss-measured">{outcome.forensics.step.opcode}</span> · pc 0x
+                      {outcome.forensics.step.pc.toString(16).padStart(4, '0')} · frame depth{' '}
+                      {outcome.forensics.step.depth}
+                      {trace !== null &&
+                        outcome.forensics.step.stepIndex < trace.encoded.stepCount && (
+                          <>
+                            {' '}
+                            <button
+                              type="button"
+                              data-testid="jump-to-revert"
+                              onClick={() => setCursor(outcome.forensics!.step!.stepIndex)}
+                            >
+                              Jump to reverting step
+                            </button>
+                          </>
+                        )}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
           )}
         </div>
       )}

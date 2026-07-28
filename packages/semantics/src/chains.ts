@@ -7,6 +7,7 @@ import type {
   TraceObservations,
 } from '@slotscope/domain';
 import { displayTypedValue, sliceWord, type StaticLayoutIndex } from './resolve.ts';
+import { decodeStringChunk } from './strings.ts';
 
 /** Struct-member span allowed after a hash (slots). Cut-line: one level. */
 const MAX_MEMBER_DELTA = 1024n;
@@ -263,8 +264,24 @@ export function resolveDerivedSlot(
       }
     }
   } else {
-    // bytes-data: named data region; content decoding lands in S3.
+    // bytes-data: named data region of a string/bytes variable.
+    const isString =
+      index.types[
+        index.variableBaseSlots.get(grounded.baseVariable)?.typeId ?? ''
+      ]?.label?.startsWith('string');
     label = `${label} (data slot ${delta})`;
+    reasoning.push({ fact: `offset +${delta} is data word ${delta} of the value`, depth: 1 });
+    if (access.valueHex !== null) {
+      decodedValues.push({
+        path: label,
+        typeLabel: isString === true ? 'string chunk' : 'bytes chunk',
+        display:
+          isString === true
+            ? JSON.stringify(decodeStringChunk(access.valueHex))
+            : `0x${access.valueHex}`,
+      });
+    }
+    finalTypeId = '';
   }
 
   if (decodedValues.length === 0 && access.valueHex !== null && finalTypeId !== '') {
@@ -332,8 +349,21 @@ export function resolveReferenceBaseSlot(
   };
 }
 
-/** Shadow-stack-only suggestion: never exact, honestly labeled inferred. */
-export function resolveInferred(access: StorageAccessObservation): SemanticResolution | null {
+/**
+ * Shadow-stack-only suggestion: never exact, honestly labeled inferred.
+ * If a RECORDED keccak already covers this slot but grounding failed, the
+ * scheme is definitively not a solc layout — that is unresolved, not
+ * inferred (roadmap: custom assembly schemes show raw slot/value).
+ */
+export function resolveInferred(
+  access: StorageAccessObservation,
+  observations: TraceObservations,
+): SemanticResolution | null {
+  const slot = BigInt(`0x${access.slotHex}`);
+  for (const hash of observations.keccak) {
+    const delta = slot - BigInt(`0x${hash.hashHex}`);
+    if (delta >= 0n && delta < MAX_MEMBER_DELTA) return null;
+  }
   const expr = access.slotExpr;
   const hashShaped =
     expr.kind === 'keccak' ||

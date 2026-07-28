@@ -8,6 +8,7 @@ import type {
 } from '@slotscope/domain';
 import { LayoutDecodeError, decodeStorageLayout } from '@slotscope/layout';
 import { resolveDerivedSlot, resolveInferred, resolveReferenceBaseSlot } from './chains.ts';
+import { accessCostNote, decodeStringSlot } from './strings.ts';
 import type { StorageValueCell } from '@slotscope/domain';
 
 /** Slice a 32-byte word: byte offset 0 is the least-significant (rightmost). */
@@ -123,13 +124,17 @@ export function unresolved(access: StorageAccessObservation): SemanticResolution
     kind: access.kind,
     status: 'unresolved',
     label: null,
-    decodedValues: [],
+    decodedValues:
+      access.valueHex === null
+        ? []
+        : [{ path: 'raw value', typeLabel: 'bytes32', display: `0x${access.valueHex}` }],
     reasoning: [
       {
         fact: `no grounded derivation for slot 0x${access.slotHex.replace(/^0+(?=.)/, '')}`,
         depth: 0,
       },
     ],
+    // Roadmap: unresolved accesses still show the raw slot and value.
     baseVariable: null,
     accessCostNote: null,
     migration: null,
@@ -146,12 +151,84 @@ export function resolveAccesses(
   layout: RawStorageLayout | null,
 ): SemanticResolution[] {
   const index = buildStaticIndex(layout);
-  return observations.storage.map(
-    (access) =>
+  const lastValueBySlot = new Map<string, string>();
+  return observations.storage.map((access) => {
+    let resolution =
       resolveDirectSlot(access, index) ??
       resolveReferenceBaseSlot(access, index) ??
       resolveDerivedSlot(access, index, observations) ??
-      resolveInferred(access) ??
-      unresolved(access),
-  );
+      resolveInferred(access, observations) ??
+      unresolved(access);
+    resolution = annotateStringForms(
+      resolution,
+      access,
+      index,
+      lastValueBySlot.get(access.slotHex) ?? null,
+    );
+    resolution = { ...resolution, accessCostNote: accessCostNote(access.kind, access.cold) };
+    if (access.valueHex !== null) lastValueBySlot.set(access.slotHex, access.valueHex);
+    return resolution;
+  });
+}
+
+/**
+ * String/bytes base slots decode their storage form; a write flipping the
+ * form is a migration (short in-slot ↔ long derived storage).
+ */
+function annotateStringForms(
+  resolution: SemanticResolution,
+  access: StorageAccessObservation,
+  index: StaticLayoutIndex,
+  previousValueHex: string | null,
+): SemanticResolution {
+  if (resolution.baseVariable === null || access.valueHex === null) return resolution;
+  const base = index.variableBaseSlots.get(resolution.baseVariable);
+  if (base === undefined) return resolution;
+  const type = index.types?.[base.typeId];
+  if (type?.encoding !== 'bytes') return resolution;
+  if (BigInt(`0x${access.slotHex}`) !== base.slot) return resolution;
+
+  const isString = type.label?.startsWith('string') === true;
+  const form = decodeStringSlot(access.valueHex, isString);
+  const display =
+    form.form === 'short'
+      ? `${form.text !== null ? JSON.stringify(form.text) + ' ' : ''}(short form, ${form.byteLength} bytes in-slot)`
+      : `length ${form.byteLength} (long form; data at keccak(slot))`;
+  const reasoning = [
+    ...resolution.reasoning,
+    {
+      fact:
+        form.form === 'short'
+          ? `low byte is even → short form: ${form.byteLength} bytes stored in the slot itself`
+          : `low byte is odd → long form: 2·len+1 marker; data lives at keccak(base slot)`,
+      depth: 1,
+    },
+  ];
+  let migration: SemanticResolution['migration'] = null;
+  if (access.kind === 'sstore' && previousValueHex !== null) {
+    const previous = decodeStringSlot(previousValueHex, isString);
+    if (previous.form !== form.form) {
+      migration = form.form === 'long' ? 'to-long' : 'to-short';
+      reasoning.push({
+        fact: `this write migrates the value ${
+          migration === 'to-long'
+            ? 'from in-slot short form to derived long storage'
+            : 'from derived long storage back to in-slot short form'
+        }`,
+        depth: 0,
+      });
+    }
+  }
+  return {
+    ...resolution,
+    decodedValues: [
+      {
+        path: resolution.label ?? resolution.baseVariable,
+        typeLabel: type.label ?? 'bytes',
+        display,
+      },
+    ],
+    reasoning,
+    migration,
+  };
 }

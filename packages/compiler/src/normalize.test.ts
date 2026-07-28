@@ -168,6 +168,36 @@ describe('normalize diagnostics ordering', () => {
   });
 });
 
+describe('contract spans', () => {
+  it('extracts contract byte spans in source order from the AST', async () => {
+    const output: SolcOutput = {
+      contracts: { 'Main.sol': {} },
+      sources: {
+        'Main.sol': {
+          id: 0,
+          ast: {
+            nodes: [
+              { nodeType: 'ContractDefinition', name: 'B', src: '50:40:0' },
+              { nodeType: 'ContractDefinition', name: 'A', src: '0:45:0' },
+              { nodeType: 'PragmaDirective', src: '0:23:0' },
+            ],
+          },
+        },
+      },
+    };
+    const result = await normalize('job-1', 'x', output);
+    expect(result.contractSpans).toEqual([
+      { name: 'A', byteStart: 0, byteLength: 45 },
+      { name: 'B', byteStart: 50, byteLength: 40 },
+    ]);
+  });
+
+  it('is empty without an AST', async () => {
+    const result = await normalize('job-1', 'x', { contracts: { 'Main.sol': {} } });
+    expect(result.contractSpans).toEqual([]);
+  });
+});
+
 describe('normalize failure modes', () => {
   const base = (deployed: { object: string; sourceMap: string }): SolcOutput => ({
     contracts: {

@@ -101,4 +101,13 @@ export interface CompilationResult {
    * the declaring base contract for inheritance attribution (T08).
    */
   readonly declaringContracts: Readonly<Record<number, string>>;
+  /**
+   * Source byte span of each contract declaration (from the file AST), in
+   * source order. Feeds the editor's owner spine (DS3).
+   */
+  readonly contractSpans: readonly {
+    readonly name: string;
+    readonly byteStart: number;
+    readonly byteLength: number;
+  }[];
 }

@@ -29,6 +29,7 @@ function result(artifacts: ContractArtifact[]): CompilationResult {
     diagnostics: [],
     artifacts,
     declaringContracts: {},
+    contractSpans: [],
   };
 }
 

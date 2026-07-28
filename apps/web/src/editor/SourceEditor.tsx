@@ -20,6 +20,13 @@ export interface SourceHighlight {
   kind: 'hover' | 'pin';
 }
 
+/** A contract's source span plus its owner suffix ('a' | 'b' | 'c'). */
+export interface OwnerSpan {
+  byteStart: number;
+  byteLength: number;
+  ownerSuffix: string;
+}
+
 export interface SourceEditorProps {
   value: string;
   onChange: (next: string) => void;
@@ -32,11 +39,33 @@ export interface SourceEditorProps {
   diagnosticsSource: string | null;
   /** Relation highlights; same doc-must-match rule as diagnostics. */
   highlights: readonly SourceHighlight[];
+  /** Owner spine spans (declaring contract per line); same doc rule. */
+  ownerSpans?: readonly OwnerSpan[];
   /** Cursor moved: UTF-8 byte offset in the compiled source, or null. */
   onCursorByteOffset?: (byteOffset: number | null) => void;
 }
 
 const setHighlights = StateEffect.define<readonly { from: number; to: number; kind: string }[]>();
+const setSpineLines = StateEffect.define<readonly { linePos: number; suffix: string }[]>();
+
+const spineField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(value, tr) {
+    let next = value.map(tr.changes);
+    for (const effect of tr.effects) {
+      if (effect.is(setSpineLines)) {
+        next = Decoration.set(
+          effect.value.map((line) =>
+            Decoration.line({ class: `ss-spine-${line.suffix}` }).range(line.linePos),
+          ),
+          true,
+        );
+      }
+    }
+    return next;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
 
 const highlightField = StateField.define<DecorationSet>({
   create: () => Decoration.none,
@@ -91,6 +120,7 @@ export function SourceEditor({
   diagnostics,
   diagnosticsSource,
   highlights,
+  ownerSpans,
   onCursorByteOffset,
 }: SourceEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -114,6 +144,7 @@ export function SourceEditor({
           history(),
           lintGutter(),
           highlightField,
+          spineField,
           keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, ...lintKeymap]),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) onChangeRef.current(update.state.doc.toString());
@@ -181,6 +212,33 @@ export function SourceEditor({
       .sort((a, b) => a.from - b.from || a.to - b.to);
     view.dispatch({ effects: setHighlights.of(ranges) });
   }, [highlights, diagnosticsSource, value]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (view === null) return;
+    const current = view.state.doc.toString();
+    const active =
+      diagnosticsSource !== null &&
+      diagnosticsSource === current &&
+      ownerSpans !== undefined &&
+      ownerSpans.length > 0;
+    if (!active) {
+      view.dispatch({ effects: setSpineLines.of([]) });
+      return;
+    }
+    const map = new Utf8IndexMap(current);
+    const lines: { linePos: number; suffix: string }[] = [];
+    for (let n = 1; n <= view.state.doc.lines; n += 1) {
+      const line = view.state.doc.line(n);
+      const lineByte = map.toByteOffset(line.from);
+      const span = ownerSpans.find(
+        (candidate) =>
+          lineByte >= candidate.byteStart && lineByte < candidate.byteStart + candidate.byteLength,
+      );
+      if (span !== undefined) lines.push({ linePos: line.from, suffix: span.ownerSuffix });
+    }
+    view.dispatch({ effects: setSpineLines.of(lines) });
+  }, [ownerSpans, diagnosticsSource, value]);
 
   return <div ref={containerRef} data-testid="source-editor" />;
 }

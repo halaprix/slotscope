@@ -6,6 +6,8 @@ import { buildRows, type RowSegment } from './buildRows';
 export interface StorageGridProps {
   artifact: ContractArtifact | null;
   declaringContracts: Readonly<Record<number, string>>;
+  /** contract name → owner suffix ('a'|'b'|'c'), shared with the editor spine. */
+  ownerSuffixByContract?: ReadonlyMap<string, string>;
 }
 
 const OWNER_CLASSES = ['owner-a', 'owner-b', 'owner-c'];
@@ -32,7 +34,11 @@ function gridColumn(byteOffset: number, byteLength: number): string {
  * (arrows/Home/End; Enter opens the details region), sticky slot labels,
  * contained horizontal scrolling, and text labels alongside owner colors.
  */
-export function StorageGrid({ artifact, declaringContracts }: StorageGridProps) {
+export function StorageGrid({
+  artifact,
+  declaringContracts,
+  ownerSuffixByContract,
+}: StorageGridProps) {
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [focusPos, setFocusPos] = useState<[number, number]>([0, 0]);
   const [details, setDetails] = useState<string | null>(null);
@@ -60,15 +66,20 @@ export function StorageGrid({ artifact, declaringContracts }: StorageGridProps) 
       for (const segment of row.segments) {
         if (segment.kind !== 'value' || segment.cell.declaringContract === null) continue;
         if (!owners.has(segment.cell.declaringContract)) {
+          // Shared assignment (editor spine + grid) wins so one contract has
+          // one hue everywhere; rotation is the fallback.
+          const shared = ownerSuffixByContract?.get(segment.cell.declaringContract);
           owners.set(
             segment.cell.declaringContract,
-            OWNER_CLASSES[owners.size % OWNER_CLASSES.length] ?? 'owner-a',
+            shared !== undefined
+              ? `owner-${shared}`
+              : (OWNER_CLASSES[owners.size % OWNER_CLASSES.length] ?? 'owner-a'),
           );
         }
       }
     }
     return owners;
-  }, [decoded]);
+  }, [decoded, ownerSuffixByContract]);
 
   if (artifact === null || artifact.storageLayout === null) {
     return (
@@ -165,14 +176,20 @@ export function StorageGrid({ artifact, declaringContracts }: StorageGridProps) 
             </div>
             {row.segments.map((segment, cellIndex) => {
               const isFocused = focusPos[0] === rowIndex && focusPos[1] === cellIndex;
+              // Explicit gridRow: segments arrive in ascending byte order but
+              // render right-to-left, so auto-placement would wrap them.
               const style =
                 segment.kind === 'value'
-                  ? { gridColumn: gridColumn(segment.cell.byteOffset, segment.cell.byteLength) }
+                  ? {
+                      gridColumn: gridColumn(segment.cell.byteOffset, segment.cell.byteLength),
+                      gridRow: 1,
+                    }
                   : {
                       gridColumn: gridColumn(
                         segment.fromByte,
                         segment.toByte - segment.fromByte + 1,
                       ),
+                      gridRow: 1,
                     };
               const cls =
                 segment.kind === 'value'

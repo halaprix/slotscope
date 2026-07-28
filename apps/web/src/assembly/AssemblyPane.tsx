@@ -100,12 +100,15 @@ export function AssemblyPane({
                   instruction.pushData !== null ? ` 0x${instruction.pushData}` : ''
                 }, ${mappingText}${isPinned ? ', pinned' : ''}`}
               >
-                <code>
-                  {formatPc(instruction.pc)} {instruction.opcode}
-                  {instruction.pushData !== null ? ` 0x${instruction.pushData}` : ''}
-                </code>{' '}
-                <small>{mappingText}</small>
-                {isPinned && <strong> pinned</strong>}
+                <span className="ss-addr">{formatPc(instruction.pc)}</span>
+                <code className="ss-op">
+                  {instruction.opcode}
+                  {instruction.pushData !== null && (
+                    <span className="ss-imm"> 0x{instruction.pushData}</span>
+                  )}
+                </code>
+                <small className="ss-map">{mappingText}</small>
+                {isPinned ? <strong className="ss-pinflag">◈ pinned</strong> : <span />}
               </button>
             </li>
           );

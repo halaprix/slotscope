@@ -51,6 +51,25 @@ function contractPositions(output: SolcOutput): Map<string, number> {
   return positions;
 }
 
+/** Source byte spans of contract declarations, in source order. */
+function contractSpans(
+  output: SolcOutput,
+): { name: string; byteStart: number; byteLength: number }[] {
+  const spans: { name: string; byteStart: number; byteLength: number }[] = [];
+  const ast = output.sources?.[SOURCE_PATH]?.ast as AstNode | undefined;
+  for (const node of ast?.nodes ?? []) {
+    if (node.nodeType !== 'ContractDefinition' || node.name === undefined) continue;
+    const [start, length] = (node.src ?? '0:0:0').split(':');
+    spans.push({
+      name: node.name,
+      byteStart: parseInt(start ?? '0', 10),
+      byteLength: parseInt(length ?? '0', 10),
+    });
+  }
+  spans.sort((a, b) => a.byteStart - b.byteStart);
+  return spans;
+}
+
 /** AST variable-declaration id → declaring contract name. */
 function declaringContractMap(output: SolcOutput): Record<number, string> {
   const map: Record<number, string> = {};
@@ -192,5 +211,6 @@ export async function normalize(
     diagnostics,
     artifacts,
     declaringContracts: declaringContractMap(output),
+    contractSpans: contractSpans(output),
   });
 }

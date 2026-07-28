@@ -211,6 +211,28 @@ export function App() {
     [selected],
   );
 
+  // One contract, one hue — shared by the editor spine and the storage grid.
+  const ownerSuffixByContract = useMemo(
+    () =>
+      new Map(
+        (result?.contractSpans ?? []).map((span, index) => [
+          span.name,
+          ['a', 'b', 'c'][index % 3] ?? 'a',
+        ]),
+      ),
+    [result],
+  );
+
+  const ownerSpans = useMemo(
+    () =>
+      (result?.contractSpans ?? []).map((span) => ({
+        byteStart: span.byteStart,
+        byteLength: span.byteLength,
+        ownerSuffix: ownerSuffixByContract.get(span.name) ?? 'a',
+      })),
+    [result, ownerSuffixByContract],
+  );
+
   // Escape clears the pin from anywhere.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -316,6 +338,7 @@ export function App() {
             diagnostics={result?.diagnostics ?? []}
             diagnosticsSource={result?.source.utf8 ?? null}
             highlights={editorHighlights}
+            ownerSpans={ownerSpans}
             onCursorByteOffset={setCursorByte}
           />
         </section>
@@ -330,7 +353,11 @@ export function App() {
               onHoverInstruction={setHoverIndex}
               onTogglePin={togglePin}
             />
-            <StorageGrid artifact={selected} declaringContracts={result.declaringContracts} />
+            <StorageGrid
+              artifact={selected}
+              declaringContracts={result.declaringContracts}
+              ownerSuffixByContract={ownerSuffixByContract}
+            />
           </>
         )}
       </div>

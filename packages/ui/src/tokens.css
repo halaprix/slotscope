@@ -74,6 +74,7 @@
   --ss-color-hatch-b: #1d1b18;
   --ss-glow-accent: rgba(240, 169, 60, 0.5);
   --ss-glow-accent-strong: rgba(240, 169, 60, 0.7);
+  --ss-color-scrim: rgb(0 0 0 / 55%);
 
   /* Spacing */
   --ss-space-1: 0.25rem;

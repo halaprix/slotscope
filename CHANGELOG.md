@@ -4,6 +4,36 @@ All notable changes to SlotScope. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 [roadmap](.resources/slotscope-final-scope-roadmap-v2.0.md) release plan.
 
+## [1.0.0] — 2026-07-29 · Launch
+
+The instrument becomes a complete public teaching product (roadmap v1.0).
+
+### Added
+
+- Optimizer + via-IR toggles (solc stays pinned); the header echoes the
+  environment the latched result actually compiled with.
+- Session schema v2: settings, deterministic call sequence, and trace
+  cursor in every share; deterministic replay on open; `.slotscope.json`
+  import/export; live share-size feedback against the 2,000-char budget.
+- Revert forensics v1: Error/Panic/custom-selector/raw/halt decode with
+  the reverting step and jump-to-step.
+- Event/log panel: LOG0–4 from real operands, honest ABI decode, links
+  to the emitting step.
+- Challenge engine + six challenges (Layout & Derivation tracks, one
+  deliberately UNRESOLVED), comprehension checks, local-first progress.
+- First-run onboarding tour, empty-state guidance, Ctrl/⌘K command
+  palette, Ctrl/⌘⏎ compile.
+- Gates: token-discipline check, 300 KB gzip main-entry budget,
+  fixtures-fit-URL-budget test; Lighthouse 93/100/100/100 recorded.
+
+### Changed
+
+- KISS/DRY audit #2: shared hex/word primitives in domain, test compiles
+  routed through the locked-environment builder, TracePane split into
+  focused components, analyzeCapture split into named passes, single
+  contract-AST walk, resolution/collapsed-span factories, App/SourceEditor
+  hook extraction. Zero behavior change, proven by unmodified suites.
+
 ## [0.5.0] — 2026-07-28 · Semantics
 
 Honest semantic storage provenance — the product moat.

@@ -140,7 +140,7 @@
 }
 
 .ss-palette::backdrop {
-  background: rgb(0 0 0 / 55%);
+  background: var(--ss-color-scrim);
 }
 
 .ss-palette input {
@@ -189,7 +189,7 @@
 }
 
 .ss-onboarding::backdrop {
-  background: rgb(0 0 0 / 55%);
+  background: var(--ss-color-scrim);
 }
 
 .ss-onboarding h2 {

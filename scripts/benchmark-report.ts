@@ -70,6 +70,8 @@ async function main() {
         deviceScaleFactor: 1,
       });
       const page = await context.newPage();
+      // The benchmark measures the instrument, not the first-run tour.
+      await page.addInitScript(() => window.localStorage.setItem('ss-onboarding-done-v1', '1'));
       await page.goto(URL);
       await page.waitForSelector('[data-status="ready"]', { timeout: 60_000 });
 

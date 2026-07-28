@@ -87,5 +87,5 @@ design system: [docs/design/instrument-identity-v0.15.md](docs/design/instrument
 ## Roadmap
 
 v0.1 Compile Spine ✔ → v0.15 Instrument Identity ✔ → v0.2 Stepper ✔ →
-v0.5 Semantics ✔ → **v1.0 Launch**.
+v0.5 Semantics ✔ → v1.0 Launch ✔ (KPI test pending — see docs/releases/v1.0.md).
 History: [CHANGELOG.md](CHANGELOG.md).

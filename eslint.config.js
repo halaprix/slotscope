@@ -15,6 +15,8 @@ export default tseslint.config(
       '.agents/**',
       '.claude/**',
       '.codex/**',
+      '.resources/**',
+      '.vercel/**',
     ],
   },
   js.configs.recommended,

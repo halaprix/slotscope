@@ -4,6 +4,7 @@ export {
   SOLC_LONG_VERSION,
   type ExecutionEnvironment,
 } from './environment.ts';
+export { canonicalJson } from './canonical.ts';
 export { deepFreeze } from './freeze.ts';
 export type {
   AssemblyInstruction,

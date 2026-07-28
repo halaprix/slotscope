@@ -10,6 +10,13 @@ import {
 } from '@slotscope/compiler';
 import CompilerWorker from '@slotscope/compiler/worker?worker';
 import fixtureSource from '@slotscope/fixtures/contracts/PackedInheritance.sol?raw';
+import {
+  SessionDecodeError,
+  buildSession,
+  decodeSession,
+  encodeSession,
+  type SessionV1,
+} from '@slotscope/session';
 import { useEffectiveMotion } from '../accessibility/useEffectiveMotion';
 import { AssemblyPane } from '../assembly/AssemblyPane';
 import { SourceEditor, type SourceHighlight } from '../editor/SourceEditor';
@@ -27,16 +34,44 @@ const STATUS_TEXT: Record<CompilerStatus, string> = {
   failed: 'Compiler failed',
 };
 
+/** Reads `#s=` from the URL once; a bad payload is recoverable, never fatal. */
+function readSessionFromUrl(): { session: SessionV1 | null; error: string | null } {
+  const hash = window.location.hash;
+  if (!hash.startsWith('#s=')) return { session: null, error: null };
+  try {
+    return { session: decodeSession(hash.slice(3)), error: null };
+  } catch (error) {
+    if (error instanceof SessionDecodeError) {
+      return {
+        session: null,
+        error: `This share link could not be restored (${error.reason}: ${error.message}). Showing the bundled fixture instead.`,
+      };
+    }
+    throw error;
+  }
+}
+
 export function App() {
   const { effective, overrideReduce, setOverrideReduce } = useEffectiveMotion();
   const clientRef = useRef<CompilerClient | null>(null);
   const jobCounterRef = useRef(0);
+  const initialSessionRef = useRef<ReturnType<typeof readSessionFromUrl> | null>(null);
+  if (initialSessionRef.current === null) {
+    initialSessionRef.current = readSessionFromUrl();
+  }
+  const pendingUiRef = useRef<SessionV1['uiState'] | null>(
+    initialSessionRef.current.session?.uiState ?? null,
+  );
+  const autoCompileRef = useRef(initialSessionRef.current.session !== null);
   const [status, setStatus] = useState<CompilerStatus>('starting');
   const [longVersion, setLongVersion] = useState<string | null>(null);
-  const [source, setSource] = useState<string>(fixtureSource);
+  const [source, setSource] = useState<string>(
+    initialSessionRef.current.session?.project.sources[0]?.content ?? fixtureSource,
+  );
   const [result, setResult] = useState<CompilationResult | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [errorText, setErrorText] = useState<string | null>(null);
+  const [errorText, setErrorText] = useState<string | null>(initialSessionRef.current.error);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [generations, setGenerations] = useState(0);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [pinnedIndex, setPinnedIndex] = useState<number | null>(null);
@@ -75,7 +110,26 @@ export function App() {
       const raw = await client.compile(source);
       const normalized = await normalize(`job-${jobCounterRef.current}`, source, raw);
       setResult(normalized);
-      setSelectedId(resolveSelection(normalized, selectedId)?.id ?? null);
+      // A restored session's selection/pin apply only if their IDs still
+      // resolve against the freshly compiled artifacts.
+      const restored = pendingUiRef.current;
+      pendingUiRef.current = null;
+      let nextSelected = resolveSelection(normalized, selectedId);
+      if (restored?.selectedContract != null) {
+        const byFqn = normalized.artifacts.find(
+          (artifact) => artifact.fullyQualifiedName === restored.selectedContract,
+        );
+        if (byFqn !== undefined) nextSelected = byFqn;
+      }
+      setSelectedId(nextSelected?.id ?? null);
+      if (
+        restored?.pin != null &&
+        nextSelected !== null &&
+        nextSelected.fullyQualifiedName === restored.pin.contract &&
+        restored.pin.instructionIndex < nextSelected.instructions.length
+      ) {
+        setPinnedIndex(restored.pin.instructionIndex);
+      }
       setAnnouncement('Compilation finished.');
     } catch (error) {
       if (
@@ -101,6 +155,33 @@ export function App() {
   function handleRetry() {
     setErrorText(null);
     clientRef.current?.retry().catch((error: unknown) => setErrorText(String(error)));
+  }
+
+  // A shared session recompiles automatically once the worker is ready.
+  useEffect(() => {
+    if (status === 'ready' && autoCompileRef.current) {
+      autoCompileRef.current = false;
+      void handleCompile();
+    }
+    // handleCompile is stable enough for this one-shot trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
+
+  function handleShare() {
+    if (result === null) return;
+    const session = buildSession({
+      sourceUtf8: result.source.utf8,
+      selectedContract: selected?.fullyQualifiedName ?? null,
+      pin:
+        pinnedIndex !== null && selected !== null
+          ? { contract: selected.fullyQualifiedName, instructionIndex: pinnedIndex }
+          : null,
+    });
+    const url = `${window.location.origin}${window.location.pathname}#s=${encodeSession(session)}`;
+    setShareUrl(url);
+    void navigator.clipboard?.writeText(url).catch(() => {
+      // The visible URL field is the fallback when clipboard access is denied.
+    });
   }
 
   const selected =
@@ -291,6 +372,22 @@ export function App() {
           />
 
           <StorageGrid artifact={selected} declaringContracts={result.declaringContracts} />
+
+          <section aria-label="Share">
+            <h2>Share</h2>
+            <button type="button" onClick={handleShare}>
+              Copy share link
+            </button>
+            {shareUrl !== null && (
+              <input
+                readOnly
+                value={shareUrl}
+                aria-label="Share URL"
+                data-testid="share-url"
+                size={80}
+              />
+            )}
+          </section>
         </>
       )}
 

@@ -1,0 +1,33 @@
+{
+  "description": "Canonical session v1 vector: public fixture source, selected final contract, one pin.",
+  "session": {
+    "version": 1,
+    "project": {
+      "sources": [
+        {
+          "path": "Main.sol",
+          "content": "// SPDX-License-Identifier: MIT\npragma solidity 0.8.36;\n\n/// @notice Base A partially fills slot 0 (24 of 32 bytes) so that BaseB and\n/// the derived contract must pack into the remainder.\ncontract BaseA {\n    uint128 internal baseAValue; // slot 0, bytes 0..15\n    uint64 internal baseAStamp; // slot 0, bytes 16..23\n}\n\n/// @notice Base B declares small fields that pack into BaseA's slot in the\n/// derived layout, proving cross-inheritance packing.\ncontract BaseB {\n    uint32 internal baseBCounter; // derived layout: slot 0, bytes 24..27\n    bool internal baseBFlag; // derived layout: slot 0, byte 28\n}\n\n/// @notice The public v0.1 fixture: cross-inheritance packing, a packed\n/// struct, and a small static array, plus a mapped runtime view function.\ncontract PackedInheritance is BaseA, BaseB {\n    struct Position {\n        uint128 amount; // slot-relative bytes 0..15\n        uint64 openedAt; // slot-relative bytes 16..23\n        bool active; // slot-relative byte 24\n    }\n\n    Position internal position; // struct starts fresh: slot 1\n    uint128[3] internal checkpoints; // fresh slot, two slots: slots 2..3\n    uint32 internal derivedTail; // slot 4, bytes 0..3\n\n    /// @notice Runtime view with a branch so the deployed source map has\n    /// useful, distinguishable instruction ranges.\n    function positionValue(uint128 candidate) external view returns (uint256) {\n        if (position.active) {\n            return uint256(position.amount) + uint256(candidate);\n        }\n        return uint256(baseAValue) + uint256(baseBCounter);\n    }\n}\n"
+        }
+      ]
+    },
+    "environment": {
+      "solcLongVersion": "0.8.36+commit.8a079791.Emscripten.clang",
+      "evmVersion": "cancun",
+      "optimizer": {
+        "enabled": false
+      },
+      "viaIR": false
+    },
+    "calls": [],
+    "uiState": {
+      "selectedContract": "Main.sol:PackedInheritance",
+      "pin": {
+        "contract": "Main.sol:PackedInheritance",
+        "instructionIndex": 4
+      }
+    }
+  },
+  "encoded": "jVXRbho7EP2V0b7cRCWbQGiS0pcbem8lpFaK2qiqVPJgdgdw67VXtpeERvn3HtssLDRRi3iA9ZyzM2eOZx6zQijlstG3u17GeiWt0RVrn40eM15VX9g6aXQ2QpguGp31MlN7WcmfbGOIFjPFZTaaC-X4qZc5o4oPRi92wLP8Kj-_eFWYqpI-vxJnl28u3_Tz_ytXWFl71nmhhF6AeSXF5NOOqrbmOxcxE2caW3DIEvkaDRAeZ6en9Pnmv68nH2TB2vHJpMRzOZdsR_RxcjvVtRWLShBykqX0a0qpvJ3qqT4F-F9tPKA0Fo7pmmphvYQYa5pLSEJOGU9ndDQYkpnT-YBma8_uGHTkl8JH2JiELhObXzKVbOWKSwo5WlF4qhrnQVz8IKl9wDFZroTUiMynehsXuK7pcaoJnwax_cFVgLDVQtEsnH4RquG3hDelxHopHxSV91_vgBfDA9xnL6r6GVz_Is8H51P99KwcY9SCvlgEugqiQBNWpUuV7wqKef-z0UrqUGAia5VQYm0a3yM0cyX1ggprnDuReolzD0txJMPJoRrjrhoQf6-o8TvThP-xrP1XjQ7KHAxR5mWimhmjDojeK7H4IwsNrp7R6RbNrJuZkgWtzvI-FHrwjeXRyzX2SMSfvLGM87YpIA48hJOks_MC7CSsFWvIphqHo0rUNXKzKFpWTCvJ9zRvdOFxxbrC3UTySefN0qUe9fZFTW-mG-Nk4Ggfd90nqqDx1jgnlhUyW_HvtutYz9Ssubx-Gda6rsXFliB1RLyAQQdTeGxA-LHNetvKevMkUaTaIKT1juaw8HLTzv7e_fp2frdjKJZc_KgN_rtIEmER1SN_b-Ivl2jgqTzflHBozo2LboVUuys37FxV4BKy66RP3b7eS79Ey2cW_UMGaWiUXCuzhgXSJAyGoKVwO6rG8bxRPSql83BaI90yTGZkluQIcoFxwQ5-CaDWPlvt4nw5aruPcV_KUng-Jn7YFBfTswyTa0cxcvD64rjrHTmno5YvT13dOw-fRBCVA7wTHv12TK-2R7scMLJbOFzwAtNuSnZJuuOi5QEHvtg4tfBLLJKPGMg5tkT2dIe900iMTM9h79QSGyytnHC_OqGj364a6DpiTzDhH7LRMKxEVlhjXL77KxYAVu3u7D_9Ag",
+  "encodedSha256": "sha256:2915bba9b05ae5c54acf899bc1ee692ca7259cdc3239d3eddd2343b0b5efb546",
+  "encodedLength": 1158
+}

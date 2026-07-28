@@ -12,6 +12,7 @@ function fakeResult(overrides: Partial<ExecutionResult> = {}): ExecutionResult {
     errorMessage: null,
     steps: [],
     trace: null,
+    observations: null,
     ...overrides,
   };
 }

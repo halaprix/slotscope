@@ -35,3 +35,4 @@ export {
   type DecodedValue,
 } from './abi.ts';
 export { stepNext, stepOut, stepOver, stepPrev } from './step-modes.ts';
+export { analyzeCapture, renderSlotExpr } from './observations.ts';

@@ -841,3 +841,27 @@ input[readonly] {
   border-color: var(--ss-color-accent);
   border-style: dashed;
 }
+
+[data-testid='trace-observations'] button {
+  display: flex;
+  gap: var(--ss-space-2);
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 1px var(--ss-space-1);
+  font-size: 0.66rem;
+}
+
+[data-testid='trace-observations'] button.is-trace {
+  border-color: var(--ss-color-accent);
+  border-style: dashed;
+}
+
+.ss-obs-cold {
+  color: var(--ss-color-pin);
+}
+
+.ss-obs-warm {
+  color: var(--ss-color-warning);
+}

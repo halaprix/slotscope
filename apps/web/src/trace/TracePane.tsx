@@ -1,6 +1,13 @@
 import { useMemo } from 'react';
-import type { EncodedTrace } from '@slotscope/domain';
-import { replayToCursor, stepNext, stepOut, stepOver, stepPrev } from '@slotscope/executor';
+import type { EncodedTrace, TraceObservations } from '@slotscope/domain';
+import {
+  renderSlotExpr,
+  replayToCursor,
+  stepNext,
+  stepOut,
+  stepOver,
+  stepPrev,
+} from '@slotscope/executor';
 
 export interface TracePaneProps {
   trace: EncodedTrace;
@@ -8,6 +15,7 @@ export interface TracePaneProps {
   calldataHex: string;
   /** Final return data of the run (hex, no 0x). */
   returnDataHex: string;
+  observations?: TraceObservations | null;
   cursor: number;
   onCursor: (cursor: number) => void;
 }
@@ -25,7 +33,14 @@ function chunkWords(hex: string): string[] {
  * final cursor — mid-run values after nested calls are not tracked in v0.2
  * and are labeled as such (honest degradation, no invented state).
  */
-export function TracePane({ trace, calldataHex, returnDataHex, cursor, onCursor }: TracePaneProps) {
+export function TracePane({
+  trace,
+  calldataHex,
+  returnDataHex,
+  observations = null,
+  cursor,
+  onCursor,
+}: TracePaneProps) {
   const step = trace.steps[cursor];
   const state = useMemo(() => replayToCursor(trace, cursor), [trace, cursor]);
   const stackTopFirst = [...state.stackHex].reverse();
@@ -178,6 +193,35 @@ export function TracePane({ trace, calldataHex, returnDataHex, cursor, onCursor 
           )}
         </div>
       </div>
+
+      {observations !== null && observations.storage.length > 0 && (
+        <div data-testid="trace-observations">
+          <h3>Storage accesses ({observations.storage.length})</h3>
+          <ol>
+            {observations.storage.map((access, index) => (
+              <li key={index}>
+                <button
+                  type="button"
+                  className={access.stepIndex === cursor ? 'is-trace' : ''}
+                  onClick={() => onCursor(access.stepIndex)}
+                  aria-label={`Jump to step ${access.stepIndex}: ${access.kind} slot`}
+                >
+                  <span className="ss-trace-slot-index">#{access.stepIndex}</span>
+                  <code>
+                    {access.kind.toUpperCase()}{' '}
+                    <span className={access.cold ? 'ss-obs-cold' : 'ss-obs-warm'}>
+                      {access.cold ? 'cold' : 'warm'}
+                    </span>{' '}
+                    slot 0x{access.slotHex.replace(/^0+(?=.)/, '').slice(0, 16)}
+                    {access.slotHex.replace(/^0+(?=.)/, '').length > 16 ? '…' : ''} ={' '}
+                    <span className="ss-measured">{renderSlotExpr(access.slotExpr)}</span>
+                  </code>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
     </div>
   );
 }

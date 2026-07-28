@@ -5,6 +5,7 @@
  * internal contracts — changes require a schema migration and an ADR.
  */
 
+import type { TraceObservations } from './observations.ts';
 import type { EncodedTrace } from './trace.ts';
 
 /** One executed EVM step with stable identity. */
@@ -32,6 +33,8 @@ export interface ExecutionResult {
   readonly steps: readonly ExecutionStep[];
   /** Keyframe/delta trace; present when captureTrace was requested. */
   readonly trace: EncodedTrace | null;
+  /** Keccak/storage observations; present when captureTrace was requested. */
+  readonly observations: TraceObservations | null;
 }
 
 export interface ExecutionOptions {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ContractArtifact, EncodedTrace } from '@slotscope/domain';
+import type { ContractArtifact, EncodedTrace, TraceObservations } from '@slotscope/domain';
 import {
   ExecutionError,
   createExecutionClient,
@@ -71,6 +71,7 @@ export function ExecutePane({
     encoded: EncodedTrace;
     calldataHex: string;
     returnDataHex: string;
+    observations: TraceObservations | null;
   } | null>(null);
   const [cursor, setCursor] = useState(0);
 
@@ -156,6 +157,7 @@ export function ExecutePane({
           encoded: result.trace,
           calldataHex: dataHex,
           returnDataHex: result.returnDataHex,
+          observations: result.observations,
         });
         setCursor(result.trace.stepCount - 1);
       }
@@ -271,6 +273,7 @@ export function ExecutePane({
           trace={trace.encoded}
           calldataHex={trace.calldataHex}
           returnDataHex={trace.returnDataHex}
+          observations={trace.observations}
           cursor={cursor}
           onCursor={setCursor}
         />

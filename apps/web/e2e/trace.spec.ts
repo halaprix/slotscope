@@ -86,6 +86,38 @@ test('scrubbing synchronizes assembly and source with the cursor (X7)', async ({
   await expect(traceRow).toHaveAttribute('data-instruction-index', '1');
 });
 
+test('storage observations show cold/warm and keccak provenance (X8)', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('[role="status"]')).toHaveAttribute('data-status', 'ready', {
+    timeout: 60_000,
+  });
+  await page
+    .locator('.cm-content')
+    .fill(
+      'pragma solidity 0.8.36;\ncontract M { mapping(uint256 => uint256) internal m; function set(uint256 k, uint256 v) external { m[k] = v; m[k] = v + 1; } }',
+    );
+  await page.getByRole('button', { name: 'Compile' }).click();
+  await expect(page.locator('[data-exec-status]')).toHaveAttribute('data-exec-status', 'ready', {
+    timeout: 60_000,
+  });
+  await page.getByRole('button', { name: 'Deploy locally' }).click();
+  await expect(page.locator('[data-testid="deployed-address"]')).toBeVisible({ timeout: 60_000 });
+  await page.getByLabel('set argument k (uint256)').fill('5');
+  await page.getByLabel('set argument v (uint256)').fill('7');
+  await page.getByRole('button', { name: 'Call', exact: true }).click();
+
+  const observations = page.locator('[data-testid="trace-observations"]');
+  await expect(observations).toBeVisible({ timeout: 60_000 });
+  await expect(observations).toContainText('SSTORE cold');
+  await expect(observations).toContainText('SSTORE warm');
+  await expect(observations).toContainText('keccak(calldata[4] ‖ 0x0)');
+
+  // Clicking an observation jumps the cursor to its step.
+  await observations.getByRole('button').first().click();
+  const facts = page.locator('[data-testid="trace-cursor-facts"]');
+  await expect(facts).toContainText('SSTORE');
+});
+
 test('replayed state is consistent while scrubbing back and forth', async ({ page }) => {
   await callPositionValue(page);
   const facts = page.locator('[data-testid="trace-cursor-facts"]');

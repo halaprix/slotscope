@@ -10,6 +10,7 @@ import type {
   ExecutionStep,
   ExecutorAdapter,
 } from '@slotscope/domain';
+import { analyzeCapture } from './observations.ts';
 import { encodeTrace, type CapturedStep } from './trace.ts';
 
 /** Deterministic local actor: every v0.2 execution originates here. */
@@ -161,6 +162,7 @@ export class EthereumJsExecutor implements ExecutorAdapter {
         errorMessage: error === undefined ? null : String(error.error),
         steps,
         trace: capture ? encodeTrace(captured, options?.keyframeInterval) : null,
+        observations: capture ? analyzeCapture(captured) : null,
       };
     } finally {
       evm.events.removeListener('step', onStep);

@@ -14,6 +14,12 @@ export type {
   ExecutorAdapter,
 } from './executor.ts';
 export { deepFreeze } from './freeze.ts';
+export type {
+  KeccakObservation,
+  SlotExpr,
+  StorageAccessObservation,
+  TraceObservations,
+} from './observations.ts';
 export type { EncodedTrace, TraceKeyframe, TraceMachineState, TraceStepDelta } from './trace.ts';
 export type {
   AbiItem,

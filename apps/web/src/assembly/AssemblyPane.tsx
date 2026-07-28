@@ -1,7 +1,5 @@
 import type { ContractArtifact } from '@slotscope/domain';
-
-/** Display guard: never materialize more rows than this (plan rule 13). */
-export const INSTRUCTION_DISPLAY_LIMIT = 4096;
+import { INSTRUCTION_DISPLAY_LIMIT } from './limits';
 
 export interface AssemblyPaneProps {
   artifact: ContractArtifact | null;

@@ -7,6 +7,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./worker": {
+      "types": "./src/execution.worker.ts",
+      "default": "./src/execution.worker.ts"
     }
   },
   "dependencies": {

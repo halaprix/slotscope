@@ -13,3 +13,12 @@ export {
   replayToCursor,
   type CapturedStep,
 } from './trace.ts';
+export {
+  ExecutionClient,
+  ExecutionError,
+  createExecutionClient,
+  type ExecuteInput,
+  type ExecutionStatus,
+  type ExecutionWorkerLike,
+} from './execution-client.ts';
+export type { ExecutionWorkerRequest, ExecutionWorkerResponse } from './protocol.ts';

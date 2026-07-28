@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "slotscope",
+  "project_id": "b8727f5e-eba8-408d-ba9d-4597218743d7"
+}

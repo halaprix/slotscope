@@ -20,11 +20,11 @@
 .ss-lens {
   width: 34px;
   height: 34px;
-  border: 1px solid #4a4238;
+  border: 1px solid var(--ss-color-lens-border);
   border-radius: 3px;
   display: grid;
   place-items: center;
-  background: #181614;
+  background: var(--ss-color-lens-bg);
   position: relative;
 }
 
@@ -32,7 +32,7 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 1px solid #6b5c3f;
+  border: 1px solid var(--ss-color-lens-ring);
 }
 
 .ss-lens-trace {
@@ -41,7 +41,7 @@
   right: 8px;
   height: 1px;
   background: var(--ss-color-accent);
-  box-shadow: 0 0 6px rgba(240, 169, 60, 0.5);
+  box-shadow: 0 0 6px var(--ss-glow-accent);
 }
 
 .ss-brand {
@@ -50,7 +50,7 @@
   font-size: 1.125rem;
   letter-spacing: 0.16em;
   margin: 0;
-  color: #efe8dc;
+  color: var(--ss-color-brand);
 }
 
 .ss-eyebrow {
@@ -113,10 +113,10 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  border: 1px solid #4d4433;
+  border: 1px solid var(--ss-color-chip-border);
   border-radius: var(--ss-radius);
   padding: 6px 10px;
-  background: #211e1a;
+  background: var(--ss-color-chip-bg);
   font-family: var(--ss-font-mono);
   font-size: 0.66rem;
   letter-spacing: 0.14em;
@@ -131,12 +131,12 @@
 }
 
 .ss-status-chip.is-lit {
-  color: #e3c793;
+  color: var(--ss-color-warning);
 }
 
 .ss-status-chip.is-lit .ss-status-dot {
   background: var(--ss-color-accent);
-  box-shadow: 0 0 7px rgba(240, 169, 60, 0.7);
+  box-shadow: 0 0 7px var(--ss-glow-accent-strong);
 }
 
 /* Graphite controls: never amber. */
@@ -144,16 +144,16 @@ button {
   font-family: var(--ss-font-ui);
   font-size: var(--ss-font-size-small);
   color: var(--ss-color-fg);
-  border: 1px solid #5b5245;
-  background: #302b25;
+  border: 1px solid var(--ss-color-control-border);
+  background: var(--ss-color-control-bg);
   padding: 8px 16px;
   border-radius: var(--ss-radius);
   cursor: pointer;
 }
 
 button:hover:not(:disabled) {
-  border-color: #7d7263;
-  background: #3a342c;
+  border-color: var(--ss-color-control-hover-border);
+  background: var(--ss-color-control-hover-bg);
 }
 
 button:disabled {
@@ -345,8 +345,8 @@ input[readonly] {
   font-family: var(--ss-font-mono);
   font-size: var(--ss-font-size-small);
   color: var(--ss-color-fg);
-  background: #211e1a;
-  border: 1px solid #4d4433;
+  background: var(--ss-color-chip-bg);
+  border: 1px solid var(--ss-color-chip-border);
   border-radius: var(--ss-radius);
   padding: 6px 8px;
 }
@@ -459,7 +459,7 @@ input[readonly] {
 .ss-pinflag {
   color: var(--ss-color-pin);
   font-size: 0.62rem;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ss-tracking-label);
   text-transform: uppercase;
   font-weight: 600;
 }
@@ -508,7 +508,7 @@ input[readonly] {
 .storage-slot-pin {
   font-family: var(--ss-font-mono);
   font-size: 0.56rem;
-  letter-spacing: 0.1em;
+  letter-spacing: var(--ss-tracking-pill);
   padding: 1px 5px;
   border: 1px solid var(--ss-color-border-strong);
   background: transparent;
@@ -598,7 +598,7 @@ input[readonly] {
 }
 
 .storage-cell-name {
-  font-size: 0.7rem;
+  font-size: var(--ss-font-size-micro);
   color: var(--ss-color-fg);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -625,7 +625,11 @@ input[readonly] {
 }
 
 .storage-gap {
-  background: repeating-linear-gradient(135deg, #221f1c 0 4px, #1d1b18 4px 8px);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--ss-color-hatch-a) 0 4px,
+    var(--ss-color-hatch-b) 4px 8px
+  );
 }
 
 .owner-a {
@@ -650,7 +654,7 @@ input[readonly] {
   border: 1px solid;
   border-radius: var(--ss-radius);
   font-family: var(--ss-font-mono);
-  font-size: 0.7rem;
+  font-size: var(--ss-font-size-micro);
 }
 
 .owner-chip.owner-a {
@@ -701,7 +705,7 @@ input[readonly] {
 .ss-exec-status {
   font-family: var(--ss-font-mono);
   font-size: 0.66rem;
-  letter-spacing: 0.1em;
+  letter-spacing: var(--ss-tracking-pill);
   color: var(--ss-color-fg-muted);
   text-transform: uppercase;
 }
@@ -772,7 +776,7 @@ input[readonly] {
 .ss-trace h3 {
   font-family: var(--ss-font-ui);
   font-size: 0.72rem;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ss-tracking-label);
   text-transform: uppercase;
   color: var(--ss-color-fg-muted);
   margin: var(--ss-space-2) 0 var(--ss-space-1);
@@ -886,12 +890,13 @@ input[readonly] {
 
 .ss-obs-head > button {
   flex: none;
+  max-width: 100%;
 }
 
 .ss-status-pill {
   font-family: var(--ss-font-mono);
   font-size: 0.56rem;
-  letter-spacing: 0.1em;
+  letter-spacing: var(--ss-tracking-pill);
   border: 1px solid;
   border-radius: 999px;
   padding: 1px 7px;
@@ -913,7 +918,7 @@ input[readonly] {
 }
 
 .ss-obs-label {
-  font-size: 0.7rem;
+  font-size: var(--ss-font-size-micro);
   overflow-wrap: anywhere;
 }
 
@@ -927,15 +932,16 @@ input[readonly] {
 }
 
 .ss-obs-details {
-  margin: 2px 0 6px 3.9rem;
-  font-size: 0.7rem;
+  /* The late margin-left override won the cascade; that indent is canon. */
+  margin: 2px 0 6px var(--ss-space-2);
+  font-size: var(--ss-font-size-micro);
 }
 
 .ss-obs-details summary {
   cursor: pointer;
   color: var(--ss-color-fg-muted);
   font-size: 0.66rem;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ss-tracking-label);
   text-transform: uppercase;
 }
 
@@ -1020,16 +1026,16 @@ input[readonly] {
 
 .ss-runtime-var {
   font-family: var(--ss-font-mono);
-  font-size: 0.7rem;
+  font-size: var(--ss-font-size-micro);
   color: var(--ss-color-label);
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ss-tracking-label);
 }
 
 .ss-runtime-group ul {
   list-style: none;
   margin: 4px 0 0;
   padding: 0;
-  font-size: 0.7rem;
+  font-size: var(--ss-font-size-micro);
   display: grid;
   gap: 3px;
 }
@@ -1045,15 +1051,7 @@ input[readonly] {
   white-space: normal;
 }
 
-.ss-obs-head > button {
-  max-width: 100%;
-}
-
 .ss-obs-head > button code {
   white-space: normal;
   overflow-wrap: anywhere;
-}
-
-.ss-obs-details {
-  margin-left: var(--ss-space-2);
 }

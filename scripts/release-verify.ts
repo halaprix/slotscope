@@ -51,6 +51,9 @@ for (const file of requiredFiles) {
 }
 
 run('exact dependency policy', 'node', ['scripts/check-dependency-policy.ts']);
+run('design tokens only (no raw hex outside tokens.css)', 'node', [
+  'scripts/check-token-discipline.ts',
+]);
 run('fixture goldens verify (no drift)', 'node', ['scripts/verify-fixtures.ts']);
 run('production build', 'pnpm', ['build']);
 run('single compiler payload', 'node', ['scripts/check-bundle.ts']);

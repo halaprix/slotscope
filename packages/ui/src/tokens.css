@@ -59,6 +59,22 @@
   --ss-color-owner-c-border: #4f5c85;
   --ss-color-owner-c-surface: rgba(147, 169, 230, 0.07);
 
+  /* Chassis chrome (graphite hardware: lens, chips, controls, hatching). */
+  --ss-color-brand: #efe8dc;
+  --ss-color-lens-bg: #181614;
+  --ss-color-lens-border: #4a4238;
+  --ss-color-lens-ring: #6b5c3f;
+  --ss-color-chip-bg: #211e1a;
+  --ss-color-chip-border: #4d4433;
+  --ss-color-control-bg: #302b25;
+  --ss-color-control-border: #5b5245;
+  --ss-color-control-hover-bg: #3a342c;
+  --ss-color-control-hover-border: #7d7263;
+  --ss-color-hatch-a: #221f1c;
+  --ss-color-hatch-b: #1d1b18;
+  --ss-glow-accent: rgba(240, 169, 60, 0.5);
+  --ss-glow-accent-strong: rgba(240, 169, 60, 0.7);
+
   /* Spacing */
   --ss-space-1: 0.25rem;
   --ss-space-2: 0.5rem;
@@ -72,6 +88,9 @@
   --ss-font-size-small: 0.8125rem;
   --ss-font-size-eyebrow: 0.625rem;
   --ss-tracking-eyebrow: 0.16em;
+  --ss-tracking-label: 0.08em;
+  --ss-tracking-pill: 0.1em;
+  --ss-font-size-micro: 0.7rem;
 
   /* Borders and focus */
   --ss-radius: 2px;

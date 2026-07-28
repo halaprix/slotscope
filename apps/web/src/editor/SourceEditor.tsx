@@ -23,23 +23,23 @@ import { Utf8IndexMap, type CompilerDiagnostic } from '@slotscope/domain';
  * WCAG AA on the pane; the pin cyan is deliberately absent.
  */
 const instrumentHighlight = HighlightStyle.define([
-  { tag: [tags.keyword, tags.modifier], color: '#e3c793' },
-  { tag: [tags.typeName, tags.standard(tags.typeName)], color: '#93a9e6' },
-  { tag: [tags.number, tags.literal], color: '#f0a93c' },
-  { tag: [tags.string, tags.special(tags.string)], color: '#a8c47c' },
+  { tag: [tags.keyword, tags.modifier], color: 'var(--ss-color-warning)' },
+  { tag: [tags.typeName, tags.standard(tags.typeName)], color: 'var(--ss-color-owner-c)' },
+  { tag: [tags.number, tags.literal], color: 'var(--ss-color-accent)' },
+  { tag: [tags.string, tags.special(tags.string)], color: 'var(--ss-color-owner-b)' },
   {
     tag: [tags.comment, tags.docComment, tags.lineComment, tags.blockComment],
-    color: '#938a7c',
+    color: 'var(--ss-color-fg-muted)',
     fontStyle: 'italic',
   },
   {
     tag: [tags.function(tags.variableName), tags.function(tags.definition(tags.variableName))],
-    color: '#e6e0d6',
+    color: 'var(--ss-color-fg)',
     fontWeight: '600',
   },
-  { tag: [tags.definition(tags.variableName), tags.propertyName], color: '#e6e0d6' },
-  { tag: [tags.operator, tags.punctuation, tags.bracket], color: '#b7ae9f' },
-  { tag: [tags.bool, tags.atom], color: '#eb93a6' },
+  { tag: [tags.definition(tags.variableName), tags.propertyName], color: 'var(--ss-color-fg)' },
+  { tag: [tags.operator, tags.punctuation, tags.bracket], color: 'var(--ss-color-label)' },
+  { tag: [tags.bool, tags.atom], color: 'var(--ss-color-owner-a)' },
 ]);
 
 /** A source range to emphasize, in UTF-8 byte offsets of the compiled source. */

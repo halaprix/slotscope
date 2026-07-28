@@ -6,7 +6,7 @@ import type {
   StorageAccessObservation,
   TraceObservations,
 } from '@slotscope/domain';
-import { LayoutDecodeError, decodeStorageLayout } from '@slotscope/layout';
+import { LayoutDecodeError, decodeStorageLayout, groupCellsBySlot } from '@slotscope/layout';
 import { resolveDerivedSlot, resolveInferred, resolveReferenceBaseSlot } from './chains.ts';
 import { accessCostNote, decodeStringSlot } from './strings.ts';
 import type { StorageValueCell } from '@slotscope/domain';
@@ -53,13 +53,7 @@ export function buildStaticIndex(layout: RawStorageLayout | null): StaticLayoutI
   if (layout === null) return { cellsBySlot, variableBaseSlots, types: null };
   try {
     const model = decodeStorageLayout(layout, () => null);
-    for (const item of model.items) {
-      if (item.kind !== 'value') continue;
-      const key = item.slot.toString();
-      const cells = cellsBySlot.get(key);
-      if (cells === undefined) cellsBySlot.set(key, [item]);
-      else cells.push(item);
-    }
+    for (const [key, cells] of groupCellsBySlot(model.items)) cellsBySlot.set(key, cells);
   } catch (error) {
     if (!(error instanceof LayoutDecodeError)) throw error;
     // A malformed layout resolves nothing; accesses degrade to unresolved.

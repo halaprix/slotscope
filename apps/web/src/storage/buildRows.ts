@@ -1,3 +1,4 @@
+import { groupCellsBySlot } from '@slotscope/layout';
 import type {
   CollapsedStorageSpan,
   StaticStorageLayoutModel,
@@ -23,18 +24,10 @@ export function buildRows(model: StaticStorageLayoutModel): {
   rows: GridRow[];
   collapsed: CollapsedStorageSpan[];
 } {
-  const bySlot = new Map<string, StorageValueCell[]>();
-  const collapsed: CollapsedStorageSpan[] = [];
-  for (const item of model.items) {
-    if (item.kind === 'collapsed') {
-      collapsed.push(item);
-      continue;
-    }
-    const key = item.slot.toString();
-    const cells = bySlot.get(key);
-    if (cells === undefined) bySlot.set(key, [item]);
-    else cells.push(item);
-  }
+  const bySlot = groupCellsBySlot(model.items);
+  const collapsed = model.items.filter(
+    (item): item is CollapsedStorageSpan => item.kind === 'collapsed',
+  );
 
   const rows: GridRow[] = [];
   const slots = [...bySlot.keys()]

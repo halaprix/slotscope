@@ -7,3 +7,4 @@ export {
   decodeStorageLayout,
   type DecodeLimits,
 } from './decode.ts';
+export { groupCellsBySlot } from './group.ts';

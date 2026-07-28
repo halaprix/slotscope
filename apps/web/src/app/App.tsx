@@ -19,12 +19,13 @@ import {
 } from '@slotscope/session';
 import { useEffectiveMotion } from '../accessibility/useEffectiveMotion';
 import { AssemblyPane } from '../assembly/AssemblyPane';
-import { SourceEditor, type SourceHighlight } from '../editor/SourceEditor';
+import { SourceEditor } from '../editor/SourceEditor';
 import { ExecutePane } from '../execute/ExecutePane';
 import { RuntimeStorage } from '../storage/RuntimeStorage';
 import { StorageGrid } from '../storage/StorageGrid';
 import { InstrumentHeader } from './InstrumentHeader';
-import { buildRelationIndex, innermostRangeAt } from './relationIndex';
+import { useOwnerHues, useRelationHighlights } from './hooks';
+import { buildRelationIndex } from './relationIndex';
 import { resolveSelection } from './selectArtifact';
 import './app.css';
 
@@ -216,26 +217,7 @@ export function App() {
   );
 
   // One contract, one hue — shared by the editor spine and the storage grid.
-  const ownerSuffixByContract = useMemo(
-    () =>
-      new Map(
-        (result?.contractSpans ?? []).map((span, index) => [
-          span.name,
-          ['a', 'b', 'c'][index % 3] ?? 'a',
-        ]),
-      ),
-    [result],
-  );
-
-  const ownerSpans = useMemo(
-    () =>
-      (result?.contractSpans ?? []).map((span) => ({
-        byteStart: span.byteStart,
-        byteLength: span.byteLength,
-        ownerSuffix: ownerSuffixByContract.get(span.name) ?? 'a',
-      })),
-    [result, ownerSuffixByContract],
-  );
+  const { ownerSuffixByContract, ownerSpans } = useOwnerHues(result);
 
   // Escape clears the pin from anywhere.
   useEffect(() => {
@@ -276,54 +258,14 @@ export function App() {
 
   // The trace cursor (X7): call traces execute the selected artifact's
   // deployed code, so the cursor PC maps directly to a decoded instruction.
-  const traceInstruction =
-    tracePc !== null && selected !== null
-      ? (selected.instructions.find((instruction) => instruction.pc === tracePc) ?? null)
-      : null;
-
-  // Pin takes precedence over hover; both are transient view state and never
-  // mutate the compiled model.
-  const editorHighlights: SourceHighlight[] = [];
-  const relatedIndexes = new Set<number>();
-  if (relationIndex !== null) {
-    if (traceInstruction !== null) {
-      const range = relationIndex.byInstruction.get(traceInstruction.index);
-      if (range !== undefined) {
-        editorHighlights.push({
-          byteStart: range.byteStart,
-          byteLength: range.byteLength,
-          kind: 'hover',
-        });
-      }
-    }
-    if (cursorByte !== null) {
-      const range = innermostRangeAt(relationIndex, cursorByte);
-      if (range !== null) {
-        for (const index of range.instructionIndexes) relatedIndexes.add(index);
-      }
-    }
-    if (hoverIndex !== null) {
-      const range = relationIndex.byInstruction.get(hoverIndex);
-      if (range !== undefined) {
-        editorHighlights.push({
-          byteStart: range.byteStart,
-          byteLength: range.byteLength,
-          kind: 'hover',
-        });
-        for (const index of range.instructionIndexes) relatedIndexes.add(index);
-      }
-    }
-    if (pinnedIndex !== null) {
-      const range = relationIndex.byInstruction.get(pinnedIndex);
-      if (range !== undefined) {
-        editorHighlights.push({
-          byteStart: range.byteStart,
-          byteLength: range.byteLength,
-          kind: 'pin',
-        });
-      }
-    }
-  }
+  const { traceInstruction, editorHighlights, relatedIndexes } = useRelationHighlights({
+    relationIndex,
+    selected,
+    tracePc,
+    cursorByte,
+    hoverIndex,
+    pinnedIndex,
+  });
 
   return (
     <main data-effective-motion={effective}>

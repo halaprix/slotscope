@@ -3,7 +3,7 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { lintGutter, lintKeymap, setDiagnostics, type Diagnostic } from '@codemirror/lint';
 import { searchKeymap } from '@codemirror/search';
-import { EditorState, StateEffect, StateField } from '@codemirror/state';
+import { EditorState, StateEffect, StateField, type StateEffectType } from '@codemirror/state';
 import {
   Decoration,
   EditorView,
@@ -14,6 +14,7 @@ import {
 } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { solidity } from '@replit/codemirror-lang-solidity';
+import { SOURCE_PATH } from '@slotscope/compiler';
 import { Utf8IndexMap, type CompilerDiagnostic } from '@slotscope/domain';
 
 /**
@@ -77,53 +78,77 @@ export interface SourceEditorProps {
 const setHighlights = StateEffect.define<readonly { from: number; to: number; kind: string }[]>();
 const setSpineLines = StateEffect.define<readonly { linePos: number; suffix: string }[]>();
 
-const spineField = StateField.define<DecorationSet>({
-  create: () => Decoration.none,
-  update(value, tr) {
-    let next = value.map(tr.changes);
-    for (const effect of tr.effects) {
-      if (effect.is(setSpineLines)) {
-        next = Decoration.set(
-          effect.value.map((line) =>
-            Decoration.line({ class: `ss-spine-${line.suffix}` }).range(line.linePos),
-          ),
-          true,
-        );
+/** A decoration StateField rebuilt from its dedicated effect. */
+function decorationField<T>(
+  effectType: StateEffectType<T>,
+  build: (value: T) => DecorationSet,
+): StateField<DecorationSet> {
+  return StateField.define<DecorationSet>({
+    create: () => Decoration.none,
+    update(value, tr) {
+      let next = value.map(tr.changes);
+      for (const effect of tr.effects) {
+        if (effect.is(effectType)) next = build(effect.value);
       }
-    }
-    return next;
-  },
-  provide: (field) => EditorView.decorations.from(field),
-});
+      return next;
+    },
+    provide: (field) => EditorView.decorations.from(field),
+  });
+}
 
-const highlightField = StateField.define<DecorationSet>({
-  create: () => Decoration.none,
-  update(value, tr) {
-    let next = value.map(tr.changes);
-    for (const effect of tr.effects) {
-      if (effect.is(setHighlights)) {
-        next = Decoration.set(
-          effect.value
-            .filter((h) => h.to > h.from)
-            .map((h) =>
-              Decoration.mark({
-                class: h.kind === 'pin' ? 'ss-relation-pin' : 'ss-relation-hover',
-              }).range(h.from, h.to),
-            ),
-          true,
-        );
-      }
-    }
-    return next;
+const spineField = decorationField(setSpineLines, (lines) =>
+  Decoration.set(
+    lines.map((line) => Decoration.line({ class: `ss-spine-${line.suffix}` }).range(line.linePos)),
+    true,
+  ),
+);
+
+const highlightField = decorationField(setHighlights, (highlights) =>
+  Decoration.set(
+    highlights
+      .filter((h) => h.to > h.from)
+      .map((h) =>
+        Decoration.mark({
+          class: h.kind === 'pin' ? 'ss-relation-pin' : 'ss-relation-hover',
+        }).range(h.from, h.to),
+      ),
+    true,
+  ),
+);
+
+/**
+ * Dispatch against the mounted view only when the compiled source still
+ * matches the CURRENT document (offsets from a stale compile never apply);
+ * the active branch gets a ready-made Utf8IndexMap for byte↔code-unit work.
+ */
+function useDocSyncedDispatch(
+  viewRef: { current: EditorView | null },
+  diagnosticsSource: string | null,
+  deps: readonly unknown[],
+  handlers: {
+    onActive: (view: EditorView, currentDoc: string, map: Utf8IndexMap) => void;
+    onInactive: (view: EditorView) => void;
   },
-  provide: (field) => EditorView.decorations.from(field),
-});
+): void {
+  useEffect(() => {
+    const view = viewRef.current;
+    if (view === null) return;
+    const current = view.state.doc.toString();
+    if (diagnosticsSource !== null && diagnosticsSource === current) {
+      handlers.onActive(view, current, new Utf8IndexMap(current));
+    } else {
+      handlers.onInactive(view);
+    }
+    // Callers list their real inputs; the handlers close over them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+}
 
 function toCmDiagnostics(diagnostics: readonly CompilerDiagnostic[], source: string): Diagnostic[] {
   const map = new Utf8IndexMap(source);
   const result: Diagnostic[] = [];
   for (const diagnostic of diagnostics) {
-    if (diagnostic.location === null || diagnostic.location.file !== 'Main.sol') continue;
+    if (diagnostic.location === null || diagnostic.location.file !== SOURCE_PATH) continue;
     if (diagnostic.location.byteStart + diagnostic.location.byteLength > map.byteLength) continue;
     const from = map.toCodeUnit(diagnostic.location.byteStart);
     const to = map.toCodeUnit(diagnostic.location.byteStart + diagnostic.location.byteLength);
@@ -215,61 +240,48 @@ export function SourceEditor({
     }
   }, [value]);
 
-  useEffect(() => {
-    const view = viewRef.current;
-    if (view === null) return;
-    const current = view.state.doc.toString();
-    const active = diagnosticsSource !== null && diagnosticsSource === current;
-    view.dispatch(setDiagnostics(view.state, active ? toCmDiagnostics(diagnostics, current) : []));
-  }, [diagnostics, diagnosticsSource, value]);
+  useDocSyncedDispatch(viewRef, diagnosticsSource, [diagnostics, diagnosticsSource, value], {
+    onActive: (view, current) =>
+      view.dispatch(setDiagnostics(view.state, toCmDiagnostics(diagnostics, current))),
+    onInactive: (view) => view.dispatch(setDiagnostics(view.state, [])),
+  });
 
-  useEffect(() => {
-    const view = viewRef.current;
-    if (view === null) return;
-    const current = view.state.doc.toString();
-    const active = diagnosticsSource !== null && diagnosticsSource === current;
-    if (!active) {
-      view.dispatch({ effects: setHighlights.of([]) });
-      return;
-    }
-    const map = new Utf8IndexMap(current);
-    const ranges = highlights
-      .filter((h) => h.byteStart + h.byteLength <= map.byteLength)
-      .map((h) => ({
-        from: map.toCodeUnit(h.byteStart),
-        to: map.toCodeUnit(h.byteStart + h.byteLength),
-        kind: h.kind,
-      }))
-      .sort((a, b) => a.from - b.from || a.to - b.to);
-    view.dispatch({ effects: setHighlights.of(ranges) });
-  }, [highlights, diagnosticsSource, value]);
+  useDocSyncedDispatch(viewRef, diagnosticsSource, [highlights, diagnosticsSource, value], {
+    onActive: (view, current, map) => {
+      const ranges = highlights
+        .filter((h) => h.byteStart + h.byteLength <= map.byteLength)
+        .map((h) => ({
+          from: map.toCodeUnit(h.byteStart),
+          to: map.toCodeUnit(h.byteStart + h.byteLength),
+          kind: h.kind,
+        }))
+        .sort((a, b) => a.from - b.from || a.to - b.to);
+      view.dispatch({ effects: setHighlights.of(ranges) });
+    },
+    onInactive: (view) => view.dispatch({ effects: setHighlights.of([]) }),
+  });
 
-  useEffect(() => {
-    const view = viewRef.current;
-    if (view === null) return;
-    const current = view.state.doc.toString();
-    const active =
-      diagnosticsSource !== null &&
-      diagnosticsSource === current &&
-      ownerSpans !== undefined &&
-      ownerSpans.length > 0;
-    if (!active) {
-      view.dispatch({ effects: setSpineLines.of([]) });
-      return;
-    }
-    const map = new Utf8IndexMap(current);
-    const lines: { linePos: number; suffix: string }[] = [];
-    for (let n = 1; n <= view.state.doc.lines; n += 1) {
-      const line = view.state.doc.line(n);
-      const lineByte = map.toByteOffset(line.from);
-      const span = ownerSpans.find(
-        (candidate) =>
-          lineByte >= candidate.byteStart && lineByte < candidate.byteStart + candidate.byteLength,
-      );
-      if (span !== undefined) lines.push({ linePos: line.from, suffix: span.ownerSuffix });
-    }
-    view.dispatch({ effects: setSpineLines.of(lines) });
-  }, [ownerSpans, diagnosticsSource, value]);
+  useDocSyncedDispatch(viewRef, diagnosticsSource, [ownerSpans, diagnosticsSource, value], {
+    onActive: (view, _current, map) => {
+      if (ownerSpans === undefined || ownerSpans.length === 0) {
+        view.dispatch({ effects: setSpineLines.of([]) });
+        return;
+      }
+      const lines: { linePos: number; suffix: string }[] = [];
+      for (let n = 1; n <= view.state.doc.lines; n += 1) {
+        const line = view.state.doc.line(n);
+        const lineByte = map.toByteOffset(line.from);
+        const span = ownerSpans.find(
+          (candidate) =>
+            lineByte >= candidate.byteStart &&
+            lineByte < candidate.byteStart + candidate.byteLength,
+        );
+        if (span !== undefined) lines.push({ linePos: line.from, suffix: span.ownerSuffix });
+      }
+      view.dispatch({ effects: setSpineLines.of(lines) });
+    },
+    onInactive: (view) => view.dispatch({ effects: setSpineLines.of([]) }),
+  });
 
   return <div ref={containerRef} data-testid="source-editor" />;
 }

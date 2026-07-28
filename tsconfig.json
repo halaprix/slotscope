@@ -1,0 +1,12 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/domain" },
+    { "path": "packages/compiler" },
+    { "path": "packages/layout" },
+    { "path": "packages/session" },
+    { "path": "packages/ui" },
+    { "path": "packages/fixtures" },
+    { "path": "apps/web" }
+  ]
+}

@@ -5,3 +5,13 @@
 *.db
 .beads-credential-key
 .beads/proxieddb/
+
+# Toolchain and build output
+node_modules/
+dist/
+dist-types/
+coverage/
+*.tsbuildinfo
+.vite/
+playwright-report/
+test-results/

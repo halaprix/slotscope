@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist-types",
+    "jsx": "react-jsx",
+    "types": ["vite/client"]
+  },
+  "include": ["src", "vite.config.ts"],
+  "references": [
+    { "path": "../../packages/domain" },
+    { "path": "../../packages/compiler" },
+    { "path": "../../packages/layout" },
+    { "path": "../../packages/session" },
+    { "path": "../../packages/ui" },
+    { "path": "../../packages/fixtures" }
+  ]
+}

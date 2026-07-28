@@ -1,9 +1,9 @@
 {
   "evmVersion": "cancun",
   "expectedDiagnosticsHash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-  "expectedInstructionHash": "sha256:987518a1ab8464557d4b145080d3bd0fcb49325b08502a2ec65684ee97da4e0f",
+  "expectedInstructionHash": "sha256:f39fc711af08feca063e0b95db5ef4b4d631f9fb0a378405df0960e64bdb5544",
   "expectedLayoutHash": "sha256:79bc74d8bd738104ecd139f11b9619c922459abc6873f387ca5621b8bf01d32f",
-  "expectedRelationHash": "sha256:bdf8544a8981b3018c461216a7037c836aa465fd607d353f933a1eaaa08a2b04",
+  "expectedRelationHash": "sha256:098444ea36f1c7cf7a7823d949d0ac8b42b9bf5eb8c29edecbca0b06b8d8f08a",
   "expectedStatuses": [],
   "fixture": "BranchingSourceMap",
   "optimizer": {

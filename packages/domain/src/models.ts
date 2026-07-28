@@ -1,0 +1,96 @@
+import type { ExecutionEnvironment } from './environment.ts';
+
+/** Normalized, ordered solc diagnostic (UTF-8 byte offsets, as solc reports). */
+export interface CompilerDiagnostic {
+  readonly severity: 'error' | 'warning' | 'info';
+  readonly code: string | null;
+  readonly message: string;
+  /** null when solc reports no source location (e.g. file-level errors). */
+  readonly location: {
+    readonly file: string;
+    readonly byteStart: number;
+    readonly byteLength: number;
+  } | null;
+}
+
+/** One decoded deployed-bytecode instruction. */
+export interface AssemblyInstruction {
+  readonly index: number;
+  /** Program counter: byte offset of the opcode in deployed bytecode. */
+  readonly pc: number;
+  readonly opcode: string;
+  /** Hex immediate for PUSH1..PUSH32 (without 0x); null otherwise. */
+  readonly pushData: string | null;
+}
+
+/**
+ * Exactly one relation per instruction, joined positionally from solc's
+ * deployed source map. `mapped` is true only for file index 0 (the single
+ * user source); -1 and positive indexes (generated utility sources) are
+ * compiler-generated. Byte offsets are UTF-8 offsets into that file.
+ */
+export interface SourceAssemblyRelation {
+  readonly instructionIndex: number;
+  readonly mapped: boolean;
+  readonly byteStart: number;
+  readonly byteLength: number;
+  readonly fileIndex: number;
+  readonly jump: '-' | 'i' | 'o';
+  readonly modifierDepth: number;
+}
+
+/** Raw solc storageLayout, decoded into an exact slot model by T08. */
+export interface RawStorageLayout {
+  readonly storage: readonly {
+    readonly astId: number;
+    readonly contract: string;
+    readonly label: string;
+    readonly offset: number;
+    readonly slot: string;
+    readonly type: string;
+  }[];
+  readonly types: Readonly<
+    Record<
+      string,
+      {
+        readonly encoding?: string;
+        readonly label?: string;
+        readonly numberOfBytes: string;
+        readonly base?: string;
+        readonly members?: readonly {
+          readonly astId: number;
+          readonly contract: string;
+          readonly label: string;
+          readonly offset: number;
+          readonly slot: string;
+          readonly type: string;
+        }[];
+      }
+    >
+  > | null;
+}
+
+export interface ContractArtifact {
+  /** Deterministic hash of source hash + fully qualified name + environment. */
+  readonly id: string;
+  readonly fullyQualifiedName: `Main.sol:${string}`;
+  readonly contractName: string;
+  readonly deployable: boolean;
+  readonly instructions: readonly AssemblyInstruction[];
+  readonly relations: readonly SourceAssemblyRelation[];
+  readonly storageLayout: RawStorageLayout | null;
+}
+
+export interface CompilationResult {
+  readonly jobId: string;
+  readonly environment: ExecutionEnvironment;
+  readonly compilerLongVersion: '0.8.36+commit.8a079791.Emscripten.clang';
+  readonly source: {
+    readonly id: number;
+    readonly path: 'Main.sol';
+    readonly utf8: string;
+    readonly sha256: string;
+  };
+  readonly diagnostics: readonly CompilerDiagnostic[];
+  readonly artifacts: readonly ContractArtifact[];
+}

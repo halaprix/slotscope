@@ -12,6 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import solc from 'solc';
+import { normalize, type SolcOutput } from '@slotscope/compiler';
 import { SOLC_LONG_VERSION, EXECUTION_ENVIRONMENT } from '@slotscope/domain';
 import { canonicalJson } from '../src/canonical.ts';
 import {
@@ -36,7 +37,7 @@ interface RawDiagnostic {
   sourceLocation?: { file: string; start: number; end: number };
 }
 
-function compileFixture(name: string) {
+async function compileFixture(name: string) {
   const version = solc.version();
   if (version !== SOLC_LONG_VERSION) {
     console.error(`FATAL: solc long version mismatch: got ${version}, need ${SOLC_LONG_VERSION}`);
@@ -98,7 +99,25 @@ function compileFixture(name: string) {
     astSha256: ast === null ? null : sha256(canonicalJson(ast)),
   };
 
+  // Normalized-model hashes (T05): computed through the product's own
+  // normalization pipeline so any decoder drift is release-blocking.
   const hasContracts = Object.keys(contracts).length > 0;
+  let normalizedInstructionHash: string | null = null;
+  let normalizedRelationHash: string | null = null;
+  if (hasContracts) {
+    const normalized = await normalize('fixture', source, output as SolcOutput);
+    const instructionsByFqn: Record<string, unknown> = {};
+    const relationsByFqn: Record<string, unknown> = {};
+    for (const artifact of normalized.artifacts) {
+      instructionsByFqn[artifact.fullyQualifiedName] = artifact.instructions;
+      relationsByFqn[artifact.fullyQualifiedName] = artifact.relations;
+    }
+    normalizedInstructionHash = sha256(canonicalJson(instructionsByFqn));
+    normalizedRelationHash = sha256(canonicalJson(relationsByFqn));
+  }
+  void objects;
+  void sourceMaps;
+
   const manifest = {
     fixture: name,
     sourcePath: FIXTURE_SOURCE_PATH,
@@ -108,8 +127,8 @@ function compileFixture(name: string) {
     viaIR: false,
     sourceHash: sha256(source),
     expectedLayoutHash: hasContracts ? sha256(canonicalJson(layouts)) : null,
-    expectedInstructionHash: hasContracts ? sha256(canonicalJson(objects)) : null,
-    expectedRelationHash: hasContracts ? sha256(canonicalJson(sourceMaps)) : null,
+    expectedInstructionHash: normalizedInstructionHash,
+    expectedRelationHash: normalizedRelationHash,
     expectedDiagnosticsHash: sha256(canonicalJson(diagnostics)),
     expectedStatuses: [],
   };
@@ -148,7 +167,7 @@ function semanticDiff(pathPrefix: string, before: unknown, after: unknown, out: 
 
 let failed = false;
 for (const name of FIXTURE_NAMES) {
-  const { extract, manifest } = compileFixture(name);
+  const { extract, manifest } = await compileFixture(name);
   const extractPath = join(packageRoot, 'expected', `${name}.extract.json`);
   const manifestPath = join(packageRoot, 'manifests', `${name}.json`);
 

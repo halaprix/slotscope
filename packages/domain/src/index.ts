@@ -4,3 +4,13 @@ export {
   SOLC_LONG_VERSION,
   type ExecutionEnvironment,
 } from './environment.ts';
+export { deepFreeze } from './freeze.ts';
+export type {
+  AssemblyInstruction,
+  CompilationResult,
+  CompilerDiagnostic,
+  ContractArtifact,
+  RawStorageLayout,
+  SourceAssemblyRelation,
+} from './models.ts';
+export { Utf8IndexMap } from './text-index.ts';

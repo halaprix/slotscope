@@ -55,8 +55,10 @@ sorted object keys) of:
 
 - `sourceHash` — the UTF-8 fixture source text.
 - `expectedLayoutHash` — map of FQN → raw solc `storageLayout`.
-- `expectedInstructionHash` — map of FQN → deployed bytecode hex.
-- `expectedRelationHash` — map of FQN → deployed source-map string.
+- `expectedInstructionHash` — map of FQN → **normalized** instruction list
+  (decoded through `@slotscope/compiler`'s `normalize`, T05).
+- `expectedRelationHash` — map of FQN → **normalized** source relations
+  (one per instruction, carry-forward decoded, T05).
 - `expectedDiagnosticsHash` — the normalized diagnostic list.
 
 `expectedStatuses` is `[]` (no semantic confidence labels in v0.1) and

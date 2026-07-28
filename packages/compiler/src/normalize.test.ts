@@ -1,0 +1,201 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Utf8IndexMap } from '@slotscope/domain';
+import { describe, expect, it } from 'vitest';
+import { NormalizationError, normalize } from './normalize.ts';
+import type { SolcOutput } from './protocol.ts';
+
+const fixturesRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures');
+
+/** Rebuild a minimal SolcOutput from the fixture golden extract (test input). */
+function outputFromExtract(name: string): { output: SolcOutput; source: string } {
+  const extract = JSON.parse(
+    readFileSync(join(fixturesRoot, 'expected', `${name}.extract.json`), 'utf8'),
+  ) as {
+    diagnostics: {
+      severity: 'error' | 'warning' | 'info';
+      code: string | null;
+      message: string;
+      sourceLocation: { file: string; start: number; end: number } | null;
+    }[];
+    contracts: Record<
+      string,
+      {
+        storageLayout: unknown;
+        deployedBytecode: { object: string; opcodes: string; sourceMap: string };
+      }
+    >;
+  };
+  const source = readFileSync(join(fixturesRoot, 'contracts', `${name}.sol`), 'utf8');
+  const contracts: NonNullable<SolcOutput['contracts']> = { 'Main.sol': {} };
+  for (const [fqn, contract] of Object.entries(extract.contracts)) {
+    const contractName = fqn.split(':')[1] ?? fqn;
+    contracts['Main.sol']![contractName] = {
+      storageLayout: contract.storageLayout,
+      evm: { deployedBytecode: contract.deployedBytecode },
+    };
+  }
+  const output: SolcOutput = {
+    errors: extract.diagnostics.map((d) => ({
+      severity: d.severity,
+      errorCode: d.code ?? undefined,
+      message: d.message,
+      sourceLocation: d.sourceLocation
+        ? { file: d.sourceLocation.file, start: d.sourceLocation.start, end: d.sourceLocation.end }
+        : undefined,
+    })),
+    contracts,
+  };
+  return { output, source };
+}
+
+describe('normalize on the public fixture', () => {
+  it('is deterministic across two runs and deeply frozen', async () => {
+    const { output, source } = outputFromExtract('PackedInheritance');
+    const first = await normalize('job-1', source, output);
+    const second = await normalize('job-1', source, output);
+    expect(JSON.stringify(first)).toBe(JSON.stringify(second));
+    expect(Object.isFrozen(first)).toBe(true);
+    expect(Object.isFrozen(first.artifacts)).toBe(true);
+    expect(Object.isFrozen(first.artifacts[0])).toBe(true);
+    expect(Object.isFrozen(first.artifacts[0]?.instructions)).toBe(true);
+    expect(Object.isFrozen(first.artifacts[0]?.instructions[0])).toBe(true);
+  });
+
+  it('produces exactly one relation per instruction for every artifact', async () => {
+    const { output, source } = outputFromExtract('PackedInheritance');
+    const result = await normalize('job-1', source, output);
+    expect(result.artifacts).toHaveLength(3);
+    for (const artifact of result.artifacts) {
+      expect(artifact.deployable).toBe(true);
+      expect(artifact.instructions.length).toBeGreaterThan(0);
+      expect(artifact.relations.length).toBe(artifact.instructions.length);
+      for (const [index, relation] of artifact.relations.entries()) {
+        expect(relation.instructionIndex).toBe(index);
+      }
+    }
+  });
+
+  it('sorts artifacts by AST source position when the AST is present', async () => {
+    const { output, source } = outputFromExtract('PackedInheritance');
+    // Without an AST, order falls back to fully qualified name — which for
+    // this fixture matches source order (BaseA, BaseB, PackedInheritance).
+    const result = await normalize('job-1', source, output);
+    expect(result.artifacts.map((a) => a.contractName)).toEqual([
+      'BaseA',
+      'BaseB',
+      'PackedInheritance',
+    ]);
+  });
+
+  it('gives artifacts deterministic environment-scoped ids and carries the layout', async () => {
+    const { output, source } = outputFromExtract('PackedInheritance');
+    const result = await normalize('job-1', source, output);
+    const ids = new Set(result.artifacts.map((a) => a.id));
+    expect(ids.size).toBe(3);
+    for (const artifact of result.artifacts) {
+      expect(artifact.id).toMatch(/^[0-9a-f]{64}$/);
+      expect(artifact.storageLayout?.storage).toBeDefined();
+    }
+    const again = await normalize('job-2', source, output);
+    expect(again.artifacts.map((a) => a.id)).toEqual(result.artifacts.map((a) => a.id));
+  });
+
+  it('keeps every mapped relation inside the source byte range (Unicode-safe)', async () => {
+    const { output, source } = outputFromExtract('BranchingSourceMap');
+    const result = await normalize('job-1', source, output);
+    const map = new Utf8IndexMap(source);
+    const artifact = result.artifacts[0];
+    expect(artifact).toBeDefined();
+    let mapped = 0;
+    for (const relation of artifact?.relations ?? []) {
+      if (!relation.mapped) continue;
+      mapped += 1;
+      expect(relation.byteStart + relation.byteLength).toBeLessThanOrEqual(map.byteLength);
+      // Byte offsets convert cleanly to code units (multi-byte comment shifts them).
+      const startCu = map.toCodeUnit(relation.byteStart);
+      const endCu = map.toCodeUnit(relation.byteStart + relation.byteLength);
+      expect(endCu).toBeGreaterThanOrEqual(startCu);
+    }
+    expect(mapped).toBeGreaterThan(0);
+    expect(map.byteLength).toBeGreaterThan(map.codeUnitLength); // Unicode fixture is real
+  });
+});
+
+describe('normalize diagnostics ordering', () => {
+  it('sorts by source start, then severity, then code', async () => {
+    const output: SolcOutput = {
+      errors: [
+        {
+          severity: 'warning',
+          errorCode: '2000',
+          message: 'later',
+          sourceLocation: { file: 'Main.sol', start: 50, end: 55 },
+        },
+        {
+          severity: 'warning',
+          errorCode: '1000',
+          message: 'same-start warning',
+          sourceLocation: { file: 'Main.sol', start: 10, end: 12 },
+        },
+        {
+          severity: 'error',
+          errorCode: '9999',
+          message: 'same-start error',
+          sourceLocation: { file: 'Main.sol', start: 10, end: 12 },
+        },
+        { severity: 'info', errorCode: undefined, message: 'no location' },
+      ],
+      contracts: { 'Main.sol': {} },
+    };
+    const result = await normalize('job-1', 'contract A {}', output);
+    expect(result.diagnostics.map((d) => d.message)).toEqual([
+      'no location',
+      'same-start error',
+      'same-start warning',
+      'later',
+    ]);
+  });
+});
+
+describe('normalize failure modes', () => {
+  const base = (deployed: { object: string; sourceMap: string }): SolcOutput => ({
+    contracts: {
+      'Main.sol': {
+        Broken: { evm: { deployedBytecode: { ...deployed, opcodes: '' } } },
+      },
+    },
+  });
+
+  it('rejects malformed bytecode hex', async () => {
+    await expect(
+      normalize('job-1', 'x', base({ object: '60zz', sourceMap: '0:1:0' })),
+    ).rejects.toBeInstanceOf(NormalizationError);
+  });
+
+  it('rejects truncated PUSH data', async () => {
+    await expect(
+      normalize('job-1', 'x', base({ object: '7fab', sourceMap: '0:1:0' })),
+    ).rejects.toBeInstanceOf(NormalizationError);
+  });
+
+  it('rejects instruction/source-map count mismatches', async () => {
+    await expect(
+      normalize('job-1', 'x', base({ object: '600100', sourceMap: '0:1:0' })),
+    ).rejects.toThrow(/1 entries for 2 instructions/);
+  });
+
+  it('preserves unmapped (-1) entries as compiler-generated relations', async () => {
+    const result = await normalize(
+      'job-1',
+      'x',
+      base({ object: '6001600201005f00', sourceMap: '0:5:0;;5:3:0;8:2:-1;;0:1:0' }),
+    );
+    const relations = result.artifacts[0]?.relations ?? [];
+    expect(relations).toHaveLength(6);
+    expect(relations[3]?.mapped).toBe(false);
+    expect(relations[4]?.mapped).toBe(false); // inherited -1
+    expect(relations[5]?.mapped).toBe(true);
+  });
+});

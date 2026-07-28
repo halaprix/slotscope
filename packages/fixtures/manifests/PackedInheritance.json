@@ -1,9 +1,9 @@
 {
   "evmVersion": "cancun",
   "expectedDiagnosticsHash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-  "expectedInstructionHash": "sha256:e2e254840bd9fb6f9e8c108f039da8ec6532d710c9f349b455b97099cfd0a4ce",
+  "expectedInstructionHash": "sha256:ac1e6d8501b75d66f39a2bd80b0ec82ac95b96882ea8e9c3b081ca1733bf7e65",
   "expectedLayoutHash": "sha256:93a87d2914c277e65291508ecefb54c70ad8f39dd0781f8c701fca9f3c7a90f9",
-  "expectedRelationHash": "sha256:a98a451fb88e3431dc5922cceb8c595b4efdedda02a39dfdc7223870bf47786d",
+  "expectedRelationHash": "sha256:50b2d8d46bc4a5f60446e7e0587c1363cba8941c9d6f6e8bb0257bd06e38cf77",
   "expectedStatuses": [],
   "fixture": "PackedInheritance",
   "optimizer": {

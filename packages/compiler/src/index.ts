@@ -9,5 +9,8 @@ export {
   type CompilerStatus,
   type WorkerLike,
 } from './client.ts';
+export { BytecodeDecodeError, decodeInstructions } from './bytecode.ts';
+export { NormalizationError, normalize } from './normalize.ts';
 export type { SolcDiagnostic, SolcOutput, WorkerRequest, WorkerResponse } from './protocol.ts';
+export { SourceMapDecodeError, decodeSourceMap, type SourceMapEntry } from './source-map.ts';
 export { SOURCE_PATH, buildStandardJsonInput } from './standard-json.ts';

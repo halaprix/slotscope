@@ -21,6 +21,15 @@ export interface ExecutionStep {
   readonly depth: number;
 }
 
+/** One LOG0–LOG4 emission, read from real operands at the emitting step. */
+export interface LogObservation {
+  readonly stepIndex: number;
+  /** topic words (64 hex chars each), in order; LOG0 has none. */
+  readonly topicsHex: readonly string[];
+  /** Event data bytes (hex, no 0x). */
+  readonly dataHex: string;
+}
+
 export interface ExecutionResult {
   readonly success: boolean;
   /** Hex without 0x; empty when nothing was returned. */
@@ -35,6 +44,8 @@ export interface ExecutionResult {
   readonly trace: EncodedTrace | null;
   /** Keccak/storage observations; present when captureTrace was requested. */
   readonly observations: TraceObservations | null;
+  /** LOG0–LOG4 emissions; present when captureTrace was requested (v1.0). */
+  readonly logs: readonly LogObservation[] | null;
 }
 
 export interface ExecutionOptions {

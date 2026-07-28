@@ -17,6 +17,7 @@ function fakeResult(overrides: Partial<ExecutionResult> = {}): ExecutionResult {
     steps: [],
     trace: null,
     observations: null,
+    logs: null,
     ...overrides,
   };
 }

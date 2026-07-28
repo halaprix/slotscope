@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
+  LogObservation,
   ContractArtifact,
   EncodedTrace,
   SemanticResolution,
@@ -21,6 +22,7 @@ import {
   type RevertForensics,
 } from '@slotscope/executor';
 import ExecutionWorker from '@slotscope/executor/worker?worker';
+import { EventsPanel } from './EventsPanel';
 import { TracePane } from '../trace/TracePane';
 
 const STATUS_TEXT: Record<ExecutionStatus, string> = {
@@ -98,6 +100,7 @@ export function ExecutePane({
     calldataHex: string;
     returnDataHex: string;
     observations: TraceObservations | null;
+    logs: readonly LogObservation[];
   } | null>(null);
   const [cursor, setCursor] = useState(0);
   const [callLog, setCallLog] = useState<SessionCall[]>([]);
@@ -244,6 +247,7 @@ export function ExecutePane({
           calldataHex: dataHex,
           returnDataHex: result.returnDataHex,
           observations: result.observations,
+          logs: result.logs ?? [],
         });
         setCursor(result.trace.stepCount - 1);
       }
@@ -361,15 +365,18 @@ export function ExecutePane({
       )}
 
       {trace !== null && (
-        <TracePane
-          trace={trace.encoded}
-          calldataHex={trace.calldataHex}
-          returnDataHex={trace.returnDataHex}
-          observations={trace.observations}
-          resolutions={resolutions}
-          cursor={cursor}
-          onCursor={setCursor}
-        />
+        <>
+          <TracePane
+            trace={trace.encoded}
+            calldataHex={trace.calldataHex}
+            returnDataHex={trace.returnDataHex}
+            observations={trace.observations}
+            resolutions={resolutions}
+            cursor={cursor}
+            onCursor={setCursor}
+          />
+          <EventsPanel logs={trace.logs} artifact={artifact} onJump={setCursor} />
+        </>
       )}
 
       {outcome !== null && (

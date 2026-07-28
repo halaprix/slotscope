@@ -125,6 +125,20 @@ export interface DecodedValue {
   readonly display: string;
 }
 
+/** One static 32-byte word rendered for humans (shared by returns/events). */
+export function displayStaticWord(type: string, wordHex: string): string {
+  const value = BigInt(`0x${wordHex}`);
+  if (UINT.test(type)) return value.toString(10);
+  if (INT.test(type)) {
+    // solc sign-extends intN into the full 256-bit word.
+    const asSigned = value >= 1n << 255n ? value - TWO_POW_256 : value;
+    return asSigned.toString(10);
+  }
+  if (type === 'bool') return value === 0n ? 'false' : 'true';
+  if (type === 'address') return `0x${wordHex.slice(24)}`;
+  return `0x${wordHex}`;
+}
+
 /** Decode static return words into display strings; raw hex on anything else. */
 export function decodeOutputs(fn: AbiFunction, returnDataHex: string): DecodedValue[] {
   const decoded: DecodedValue[] = [];
@@ -134,20 +148,7 @@ export function decodeOutputs(fn: AbiFunction, returnDataHex: string): DecodedVa
       decoded.push({ type: output.type, display: `0x${returnDataHex}` });
       continue;
     }
-    const value = BigInt(`0x${wordHex}`);
-    if (UINT.test(output.type)) {
-      decoded.push({ type: output.type, display: value.toString(10) });
-    } else if (INT.test(output.type)) {
-      // solc sign-extends intN into the full 256-bit word.
-      const asSigned = value >= 1n << 255n ? value - TWO_POW_256 : value;
-      decoded.push({ type: output.type, display: asSigned.toString(10) });
-    } else if (output.type === 'bool') {
-      decoded.push({ type: output.type, display: value === 0n ? 'false' : 'true' });
-    } else if (output.type === 'address') {
-      decoded.push({ type: output.type, display: `0x${wordHex.slice(24)}` });
-    } else {
-      decoded.push({ type: output.type, display: `0x${wordHex}` });
-    }
+    decoded.push({ type: output.type, display: displayStaticWord(output.type, wordHex) });
   }
   return decoded;
 }

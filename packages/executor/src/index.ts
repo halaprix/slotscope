@@ -14,6 +14,7 @@ export {
   replayToCursor,
   type CapturedStep,
 } from './trace.ts';
+export { displayStaticWord } from './abi.ts';
 export {
   ExecutionClient,
   ExecutionError,
@@ -39,3 +40,10 @@ export { stepNext, stepOut, stepOver, stepPrev } from './step-modes.ts';
 export { analyzeCapture, renderSlotExpr } from './observations.ts';
 export { strip0x, toWordHex } from './hex.ts';
 export { analyzeRevert, type RevertForensics, type RevertKind } from './revert.ts';
+export {
+  analyzeLogs,
+  decodeEventLog,
+  type AbiEvent,
+  type DecodedEvent,
+  type DecodedEventField,
+} from './logs.ts';

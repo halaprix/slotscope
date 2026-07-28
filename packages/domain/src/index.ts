@@ -36,6 +36,7 @@ export type {
   StaticStorageLayoutModel,
   StorageValueCell,
 } from './static-layout.ts';
+export type { LogObservation } from './executor.ts';
 export type {
   ReasoningNode,
   ResolutionStatus,

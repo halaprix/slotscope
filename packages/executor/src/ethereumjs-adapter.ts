@@ -12,6 +12,7 @@ import type {
 } from '@slotscope/domain';
 import { strip0x, toWordHex } from './hex.ts';
 import { analyzeCapture } from './observations.ts';
+import { analyzeLogs } from './logs.ts';
 import { MAX_CAPTURED_STEPS, encodeTrace, type CapturedStep } from './trace.ts';
 
 /** Deterministic local actor: every v0.2 execution originates here. */
@@ -159,6 +160,7 @@ export class EthereumJsExecutor implements ExecutorAdapter {
         steps,
         trace: capture ? encodeTrace(captured, options?.keyframeInterval, truncatedSteps) : null,
         observations: capture ? analyzeCapture(captured) : null,
+        logs: capture ? analyzeLogs(captured) : null,
       };
     } finally {
       evm.events.removeListener('step', onStep);

@@ -13,6 +13,7 @@ import fixtureSource from '@slotscope/fixtures/contracts/PackedInheritance.sol?r
 import { useEffectiveMotion } from '../accessibility/useEffectiveMotion';
 import { AssemblyPane } from '../assembly/AssemblyPane';
 import { SourceEditor, type SourceHighlight } from '../editor/SourceEditor';
+import { StorageGrid } from '../storage/StorageGrid';
 import { buildRelationIndex, innermostRangeAt } from './relationIndex';
 import { resolveSelection } from './selectArtifact';
 import './app.css';
@@ -288,6 +289,8 @@ export function App() {
             onHoverInstruction={setHoverIndex}
             onTogglePin={togglePin}
           />
+
+          <StorageGrid artifact={selected} declaringContracts={result.declaringContracts} />
         </>
       )}
 

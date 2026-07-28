@@ -38,6 +38,85 @@
   border-color: var(--ss-color-pin);
 }
 
+/* Storage slot grid: contained horizontal scroll, sticky slot labels,
+   32 byte columns with byte 31 leftmost (legend explains direction). */
+.storage-grid {
+  overflow-x: auto;
+  border: var(--ss-border);
+  max-width: 100%;
+}
+
+.storage-row {
+  display: grid;
+  grid-template-columns: 6rem repeat(32, minmax(1.25rem, 1fr));
+  min-width: 46rem;
+  border-bottom: var(--ss-border);
+}
+
+.storage-slot-label {
+  position: sticky;
+  left: 0;
+  background: var(--ss-color-surface);
+  padding: var(--ss-space-1) var(--ss-space-2);
+  font-family: var(--ss-font-mono);
+  font-size: var(--ss-font-size-small);
+  border-right: var(--ss-border);
+  z-index: 1;
+}
+
+.storage-cell {
+  border: 1px solid var(--ss-color-border);
+  min-height: 2rem;
+  padding: 2px 4px;
+  font-size: var(--ss-font-size-small);
+  overflow: hidden;
+}
+
+.storage-cell-text {
+  font-family: var(--ss-font-mono);
+  white-space: nowrap;
+}
+
+.storage-gap {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--ss-color-surface),
+    var(--ss-color-surface) 4px,
+    var(--ss-color-bg) 4px,
+    var(--ss-color-bg) 8px
+  );
+}
+
+.owner-a {
+  background: var(--ss-color-owner-a-surface);
+  border-color: var(--ss-color-owner-a);
+}
+
+.owner-b {
+  background: var(--ss-color-owner-b-surface);
+  border-color: var(--ss-color-owner-b);
+}
+
+.owner-c {
+  background: var(--ss-color-owner-c-surface);
+  border-color: var(--ss-color-owner-c);
+}
+
+.owner-chip {
+  display: inline-block;
+  padding: 0 var(--ss-space-1);
+  margin-right: var(--ss-space-1);
+  border: 2px solid;
+  border-radius: var(--ss-radius);
+}
+
+[data-testid='storage-details'] {
+  border: var(--ss-border);
+  padding: var(--ss-space-2);
+  margin-top: var(--ss-space-2);
+  min-height: 2.5rem;
+}
+
 /* Screen-reader-only live region. */
 .visually-hidden-live {
   position: absolute;

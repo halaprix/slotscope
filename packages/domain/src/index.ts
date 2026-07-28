@@ -3,4 +3,4 @@ export {
   EXECUTION_ENVIRONMENT,
   SOLC_LONG_VERSION,
   type ExecutionEnvironment,
-} from './environment';
+} from './environment.ts';

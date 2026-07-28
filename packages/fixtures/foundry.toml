@@ -1,0 +1,12 @@
+[profile.default]
+src = "contracts"
+out = ".forge-out"
+cache_path = ".forge-cache"
+libs = []
+solc = "0.8.36"
+evm_version = "cancun"
+optimizer = false
+via_ir = false
+# The invalid-diagnostic fixture is intentionally uncompilable; Forge only
+# cross-checks the valid fixtures.
+skip = ["InvalidDiagnostic.sol"]

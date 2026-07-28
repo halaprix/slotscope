@@ -12,6 +12,8 @@
     "lint": "eslint .",
     "typecheck": "tsc -b",
     "test:unit": "vitest run",
+    "test:fixtures": "vitest run packages/fixtures",
+    "fixtures:verify": "node scripts/verify-fixtures.ts",
     "deps:policy": "node scripts/check-dependency-policy.ts",
     "build": "pnpm --filter @slotscope/web build"
   },

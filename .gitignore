@@ -15,3 +15,5 @@ coverage/
 .vite/
 playwright-report/
 test-results/
+.forge-out/
+.forge-cache/

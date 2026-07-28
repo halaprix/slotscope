@@ -1,0 +1,215 @@
+{
+  "astSha256": "sha256:c56066a5f65070f52bcdc96d1ea948ff1b1346a10d831bbed5caa125cd753184",
+  "contracts": {
+    "Main.sol:BaseA": {
+      "deployable": true,
+      "deployedBytecode": {
+        "object": "60806040525f5ffdfea26469706673582212208551293014d0d32040cb4a6dd2b4d093eddca200632f7e5ea171b9e9b15e5c8164736f6c63430008240033",
+        "opcodes": "PUSH1 0x80 PUSH1 0x40 MSTORE PUSH0 PUSH0 REVERT INVALID LOG2 PUSH5 0x6970667358 0x22 SLT KECCAK256 DUP6 MLOAD 0x29 ADDRESS EQ 0xD0 0xD3 KECCAK256 BLOCKHASH 0xCB BLOBBASEFEE PUSH14 0xD2B4D093EDDCA200632F7E5EA171 0xB9 0xE9 0xB1 MCOPY TLOAD DUP2 PUSH5 0x736F6C6343 STOP ADDMOD 0x24 STOP CALLER ",
+        "sourceMap": "189:130:0:-:0;;;;;"
+      },
+      "storageLayout": {
+        "storage": [
+          {
+            "astId": 4,
+            "contract": "Main.sol:BaseA",
+            "label": "baseAValue",
+            "offset": 0,
+            "slot": "0",
+            "type": "t_uint128"
+          },
+          {
+            "astId": 6,
+            "contract": "Main.sol:BaseA",
+            "label": "baseAStamp",
+            "offset": 16,
+            "slot": "0",
+            "type": "t_uint64"
+          }
+        ],
+        "types": {
+          "t_uint128": {
+            "encoding": "inplace",
+            "label": "uint128",
+            "numberOfBytes": "16"
+          },
+          "t_uint64": {
+            "encoding": "inplace",
+            "label": "uint64",
+            "numberOfBytes": "8"
+          }
+        }
+      }
+    },
+    "Main.sol:BaseB": {
+      "deployable": true,
+      "deployedBytecode": {
+        "object": "60806040525f5ffdfea26469706673582212207aa9b0b3003388c2ed2aa126690d76599a59340dcd24b5fb051d77b5b2515e9164736f6c63430008240033",
+        "opcodes": "PUSH1 0x80 PUSH1 0x40 MSTORE PUSH0 PUSH0 REVERT INVALID LOG2 PUSH5 0x6970667358 0x22 SLT KECCAK256 PUSH27 0xA9B0B3003388C2ED2AA126690D76599A59340DCD24B5FB051D77B5 0xB2 MLOAD MCOPY SWAP2 PUSH5 0x736F6C6343 STOP ADDMOD 0x24 STOP CALLER ",
+        "sourceMap": "452:156:0:-:0;;;;;"
+      },
+      "storageLayout": {
+        "storage": [
+          {
+            "astId": 10,
+            "contract": "Main.sol:BaseB",
+            "label": "baseBCounter",
+            "offset": 0,
+            "slot": "0",
+            "type": "t_uint32"
+          },
+          {
+            "astId": 12,
+            "contract": "Main.sol:BaseB",
+            "label": "baseBFlag",
+            "offset": 4,
+            "slot": "0",
+            "type": "t_bool"
+          }
+        ],
+        "types": {
+          "t_bool": {
+            "encoding": "inplace",
+            "label": "bool",
+            "numberOfBytes": "1"
+          },
+          "t_uint32": {
+            "encoding": "inplace",
+            "label": "uint32",
+            "numberOfBytes": "4"
+          }
+        }
+      }
+    },
+    "Main.sol:PackedInheritance": {
+      "deployable": true,
+      "deployedBytecode": {
+        "object": "608060405234801561000f575f5ffd5b5060043610610029575f3560e01c8063be4f7ab11461002d575b5f5ffd5b6100476004803603810190610042919061016d565b61005d565b60405161005491906101b0565b60405180910390f35b5f60015f0160189054906101000a900460ff16156100cb57816fffffffffffffffffffffffffffffffff1660015f015f9054906101000a90046fffffffffffffffffffffffffffffffff166fffffffffffffffffffffffffffffffff166100c491906101f6565b905061011f565b5f60189054906101000a900463ffffffff1663ffffffff165f5f9054906101000a90046fffffffffffffffffffffffffffffffff166fffffffffffffffffffffffffffffffff1661011c91906101f6565b90505b919050565b5f5ffd5b5f6fffffffffffffffffffffffffffffffff82169050919050565b61014c81610128565b8114610156575f5ffd5b50565b5f8135905061016781610143565b92915050565b5f6020828403121561018257610181610124565b5b5f61018f84828501610159565b91505092915050565b5f819050919050565b6101aa81610198565b82525050565b5f6020820190506101c35f8301846101a1565b92915050565b7f4e487b71000000000000000000000000000000000000000000000000000000005f52601160045260245ffd5b5f61020082610198565b915061020b83610198565b9250828201905080821115610223576102226101c9565b5b9291505056fea2646970667358221220fdfa62f3597073b4fb1ff94ffe4d2ad2fc5f9674b3f42b5e7d6e840182d749ac64736f6c63430008240033",
+        "opcodes": "PUSH1 0x80 PUSH1 0x40 MSTORE CALLVALUE DUP1 ISZERO PUSH2 0xF JUMPI PUSH0 PUSH0 REVERT JUMPDEST POP PUSH1 0x4 CALLDATASIZE LT PUSH2 0x29 JUMPI PUSH0 CALLDATALOAD PUSH1 0xE0 SHR DUP1 PUSH4 0xBE4F7AB1 EQ PUSH2 0x2D JUMPI JUMPDEST PUSH0 PUSH0 REVERT JUMPDEST PUSH2 0x47 PUSH1 0x4 DUP1 CALLDATASIZE SUB DUP2 ADD SWAP1 PUSH2 0x42 SWAP2 SWAP1 PUSH2 0x16D JUMP JUMPDEST PUSH2 0x5D JUMP JUMPDEST PUSH1 0x40 MLOAD PUSH2 0x54 SWAP2 SWAP1 PUSH2 0x1B0 JUMP JUMPDEST PUSH1 0x40 MLOAD DUP1 SWAP2 SUB SWAP1 RETURN JUMPDEST PUSH0 PUSH1 0x1 PUSH0 ADD PUSH1 0x18 SWAP1 SLOAD SWAP1 PUSH2 0x100 EXP SWAP1 DIV PUSH1 0xFF AND ISZERO PUSH2 0xCB JUMPI DUP2 PUSH16 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF AND PUSH1 0x1 PUSH0 ADD PUSH0 SWAP1 SLOAD SWAP1 PUSH2 0x100 EXP SWAP1 DIV PUSH16 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF AND PUSH16 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF AND PUSH2 0xC4 SWAP2 SWAP1 PUSH2 0x1F6 JUMP JUMPDEST SWAP1 POP PUSH2 0x11F JUMP JUMPDEST PUSH0 PUSH1 0x18 SWAP1 SLOAD SWAP1 PUSH2 0x100 EXP SWAP1 DIV PUSH4 0xFFFFFFFF AND PUSH4 0xFFFFFFFF AND PUSH0 PUSH0 SWAP1 SLOAD SWAP1 PUSH2 0x100 EXP SWAP1 DIV PUSH16 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF AND PUSH16 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF AND PUSH2 0x11C SWAP2 SWAP1 PUSH2 0x1F6 JUMP JUMPDEST SWAP1 POP JUMPDEST SWAP2 SWAP1 POP JUMP JUMPDEST PUSH0 PUSH0 REVERT JUMPDEST PUSH0 PUSH16 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF DUP3 AND SWAP1 POP SWAP2 SWAP1 POP JUMP JUMPDEST PUSH2 0x14C DUP2 PUSH2 0x128 JUMP JUMPDEST DUP2 EQ PUSH2 0x156 JUMPI PUSH0 PUSH0 REVERT JUMPDEST POP JUMP JUMPDEST PUSH0 DUP2 CALLDATALOAD SWAP1 POP PUSH2 0x167 DUP2 PUSH2 0x143 JUMP JUMPDEST SWAP3 SWAP2 POP POP JUMP JUMPDEST PUSH0 PUSH1 0x20 DUP3 DUP5 SUB SLT ISZERO PUSH2 0x182 JUMPI PUSH2 0x181 PUSH2 0x124 JUMP JUMPDEST JUMPDEST PUSH0 PUSH2 0x18F DUP5 DUP3 DUP6 ADD PUSH2 0x159 JUMP JUMPDEST SWAP2 POP POP SWAP3 SWAP2 POP POP JUMP JUMPDEST PUSH0 DUP2 SWAP1 POP SWAP2 SWAP1 POP JUMP JUMPDEST PUSH2 0x1AA DUP2 PUSH2 0x198 JUMP JUMPDEST DUP3 MSTORE POP POP JUMP JUMPDEST PUSH0 PUSH1 0x20 DUP3 ADD SWAP1 POP PUSH2 0x1C3 PUSH0 DUP4 ADD DUP5 PUSH2 0x1A1 JUMP JUMPDEST SWAP3 SWAP2 POP POP JUMP JUMPDEST PUSH32 0x4E487B7100000000000000000000000000000000000000000000000000000000 PUSH0 MSTORE PUSH1 0x11 PUSH1 0x4 MSTORE PUSH1 0x24 PUSH0 REVERT JUMPDEST PUSH0 PUSH2 0x200 DUP3 PUSH2 0x198 JUMP JUMPDEST SWAP2 POP PUSH2 0x20B DUP4 PUSH2 0x198 JUMP JUMPDEST SWAP3 POP DUP3 DUP3 ADD SWAP1 POP DUP1 DUP3 GT ISZERO PUSH2 0x223 JUMPI PUSH2 0x222 PUSH2 0x1C9 JUMP JUMPDEST JUMPDEST SWAP3 SWAP2 POP POP JUMP INVALID LOG2 PUSH5 0x6970667358 0x22 SLT KECCAK256 REVERT STATICCALL PUSH3 0xF35970 PUSH20 0xB4FB1FF94FFE4D2AD2FC5F9674B3F42B5E7D6E84 ADD DUP3 0xD7 BLOBHASH 0xAC PUSH5 0x736F6C6343 STOP ADDMOD 0x24 STOP CALLER ",
+        "sourceMap": "758:801:0:-:0;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1309:248;;;;;;;;;;;;;:::i;:::-;;:::i;:::-;;;;;;;:::i;:::-;;;;;;;;;1374:7;1397:8;:15;;;;;;;;;;;;1393:98;;;1470:9;1462:18;;1443:8;:15;;;;;;;;;;;;1435:24;;:45;;;;:::i;:::-;1428:52;;;;1393:98;1537:12;;;;;;;;;;;1529:21;;1515:10;;;;;;;;;;;1507:19;;:43;;;;:::i;:::-;1500:50;;1309:248;;;;:::o;88:117:1:-;197:1;194;187:12;334:118;371:7;411:34;404:5;400:46;389:57;;334:118;;;:::o;458:122::-;531:24;549:5;531:24;:::i;:::-;524:5;521:35;511:63;;570:1;567;560:12;511:63;458:122;:::o;586:139::-;632:5;670:6;657:20;648:29;;686:33;713:5;686:33;:::i;:::-;586:139;;;;:::o;731:329::-;790:6;839:2;827:9;818:7;814:23;810:32;807:119;;;845:79;;:::i;:::-;807:119;965:1;990:53;1035:7;1026:6;1015:9;1011:22;990:53;:::i;:::-;980:63;;936:117;731:329;;;;:::o;1066:77::-;1103:7;1132:5;1121:16;;1066:77;;;:::o;1149:118::-;1236:24;1254:5;1236:24;:::i;:::-;1231:3;1224:37;1149:118;;:::o;1273:222::-;1366:4;1404:2;1393:9;1389:18;1381:26;;1417:71;1485:1;1474:9;1470:17;1461:6;1417:71;:::i;:::-;1273:222;;;;:::o;1501:180::-;1549:77;1546:1;1539:88;1646:4;1643:1;1636:15;1670:4;1667:1;1660:15;1687:191;1727:3;1746:20;1764:1;1746:20;:::i;:::-;1741:25;;1780:20;1798:1;1780:20;:::i;:::-;1775:25;;1823:1;1820;1816:9;1809:16;;1844:3;1841:1;1838:10;1835:36;;;1851:18;;:::i;:::-;1835:36;1687:191;;;;:::o"
+      },
+      "storageLayout": {
+        "storage": [
+          {
+            "astId": 4,
+            "contract": "Main.sol:PackedInheritance",
+            "label": "baseAValue",
+            "offset": 0,
+            "slot": "0",
+            "type": "t_uint128"
+          },
+          {
+            "astId": 6,
+            "contract": "Main.sol:PackedInheritance",
+            "label": "baseAStamp",
+            "offset": 16,
+            "slot": "0",
+            "type": "t_uint64"
+          },
+          {
+            "astId": 10,
+            "contract": "Main.sol:PackedInheritance",
+            "label": "baseBCounter",
+            "offset": 24,
+            "slot": "0",
+            "type": "t_uint32"
+          },
+          {
+            "astId": 12,
+            "contract": "Main.sol:PackedInheritance",
+            "label": "baseBFlag",
+            "offset": 28,
+            "slot": "0",
+            "type": "t_bool"
+          },
+          {
+            "astId": 28,
+            "contract": "Main.sol:PackedInheritance",
+            "label": "position",
+            "offset": 0,
+            "slot": "1",
+            "type": "t_struct(Position)25_storage"
+          },
+          {
+            "astId": 32,
+            "contract": "Main.sol:PackedInheritance",
+            "label": "checkpoints",
+            "offset": 0,
+            "slot": "2",
+            "type": "t_array(t_uint128)3_storage"
+          },
+          {
+            "astId": 34,
+            "contract": "Main.sol:PackedInheritance",
+            "label": "derivedTail",
+            "offset": 0,
+            "slot": "4",
+            "type": "t_uint32"
+          }
+        ],
+        "types": {
+          "t_array(t_uint128)3_storage": {
+            "base": "t_uint128",
+            "encoding": "inplace",
+            "label": "uint128[3]",
+            "numberOfBytes": "64"
+          },
+          "t_bool": {
+            "encoding": "inplace",
+            "label": "bool",
+            "numberOfBytes": "1"
+          },
+          "t_struct(Position)25_storage": {
+            "encoding": "inplace",
+            "label": "struct PackedInheritance.Position",
+            "members": [
+              {
+                "astId": 20,
+                "contract": "Main.sol:PackedInheritance",
+                "label": "amount",
+                "offset": 0,
+                "slot": "0",
+                "type": "t_uint128"
+              },
+              {
+                "astId": 22,
+                "contract": "Main.sol:PackedInheritance",
+                "label": "openedAt",
+                "offset": 16,
+                "slot": "0",
+                "type": "t_uint64"
+              },
+              {
+                "astId": 24,
+                "contract": "Main.sol:PackedInheritance",
+                "label": "active",
+                "offset": 24,
+                "slot": "0",
+                "type": "t_bool"
+              }
+            ],
+            "numberOfBytes": "32"
+          },
+          "t_uint128": {
+            "encoding": "inplace",
+            "label": "uint128",
+            "numberOfBytes": "16"
+          },
+          "t_uint32": {
+            "encoding": "inplace",
+            "label": "uint32",
+            "numberOfBytes": "4"
+          },
+          "t_uint64": {
+            "encoding": "inplace",
+            "label": "uint64",
+            "numberOfBytes": "8"
+          }
+        }
+      }
+    }
+  },
+  "diagnostics": [],
+  "solcLongVersion": "0.8.36+commit.8a079791.Emscripten.clang",
+  "sourcePath": "Main.sol"
+}

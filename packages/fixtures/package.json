@@ -13,6 +13,8 @@
     "@slotscope/domain": "workspace:*"
   },
   "devDependencies": {
+    "@types/node": "24.13.3",
+    "solc": "0.8.36",
     "typescript": "6.0.3",
     "vitest": "4.1.10"
   }

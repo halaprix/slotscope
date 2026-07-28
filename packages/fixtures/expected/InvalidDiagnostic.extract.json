@@ -1,0 +1,18 @@
+{
+  "astSha256": null,
+  "contracts": {},
+  "diagnostics": [
+    {
+      "code": "9574",
+      "message": "Type uint256 is not implicitly convertible to expected type bool.",
+      "severity": "error",
+      "sourceLocation": {
+        "end": 346,
+        "file": "Main.sol",
+        "start": 327
+      }
+    }
+  ],
+  "solcLongVersion": "0.8.36+commit.8a079791.Emscripten.clang",
+  "sourcePath": "Main.sol"
+}

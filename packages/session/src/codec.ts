@@ -1,6 +1,6 @@
 import { canonicalJson } from '@slotscope/domain';
 import { deflateSync, inflateSync } from 'fflate';
-import { sessionV1Schema, type SessionV1 } from './schema.ts';
+import { sessionV1Schema, sessionV2Schema, upgradeSessionV1, type SessionV2 } from './schema.ts';
 
 /** Decoded payloads are bounded to 256 KiB before JSON parsing. */
 export const MAX_DECODED_BYTES = 256 * 1024;
@@ -45,10 +45,62 @@ function base64urlToBytes(encoded: string): Uint8Array {
 }
 
 /** Canonical JSON → deflate → base64url. Deterministic for equal sessions. */
-export function encodeSession(session: SessionV1): string {
-  const parsed = sessionV1Schema.parse(session); // encode only valid sessions
+export function encodeSession(session: SessionV2): string {
+  const parsed = sessionV2Schema.parse(session); // encode only valid sessions
   const bytes = new TextEncoder().encode(canonicalJson(parsed));
   return bytesToBase64url(deflateSync(bytes));
+}
+
+/** Validate an arbitrary parsed object as a session; v1 upgrades in place. */
+export function validateSessionObject(parsed: unknown): SessionV2 {
+  const version =
+    typeof parsed === 'object' && parsed !== null && 'version' in parsed
+      ? (parsed as { version: unknown }).version
+      : undefined;
+  if (version === 1) {
+    const result = sessionV1Schema.safeParse(parsed);
+    if (!result.success) {
+      throw new SessionDecodeError('schema', firstIssue(result.error.issues));
+    }
+    return upgradeSessionV1(result.data);
+  }
+  if (version === 2) {
+    const result = sessionV2Schema.safeParse(parsed);
+    if (!result.success) {
+      throw new SessionDecodeError('schema', firstIssue(result.error.issues));
+    }
+    return result.data;
+  }
+  throw new SessionDecodeError(
+    'unknown-version',
+    `unknown session schema version ${String(version)}; versions 1 and 2 exist`,
+  );
+}
+
+/** The failing field path verbatim, never a coercion (ADR 0004 §2). */
+function firstIssue(issues: readonly { path: PropertyKey[]; message: string }[]): string {
+  const issue = issues[0];
+  if (issue === undefined) return 'schema validation failed';
+  const path = issue.path.map(String).join('.');
+  return path === '' ? issue.message : `${path}: ${issue.message}`;
+}
+
+/** `.slotscope.json` is exactly the v2 session as formatted JSON. */
+export function serializeSessionFile(session: SessionV2): string {
+  return `${JSON.stringify(sessionV2Schema.parse(session), null, 2)}\n`;
+}
+
+export function parseSessionFile(text: string): SessionV2 {
+  if (text.length > MAX_DECODED_BYTES) {
+    throw new SessionDecodeError('too-large', `file exceeds ${MAX_DECODED_BYTES} characters`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new SessionDecodeError('json', 'file is not valid JSON');
+  }
+  return validateSessionObject(parsed);
 }
 
 /**
@@ -57,7 +109,7 @@ export function encodeSession(session: SessionV1): string {
  * typed, recoverable SessionDecodeError — never a crash, never a silently
  * coerced environment.
  */
-export function decodeSession(encoded: string): SessionV1 {
+export function decodeSession(encoded: string): SessionV2 {
   if (encoded.length > MAX_ENCODED_CHARS) {
     throw new SessionDecodeError(
       'too-large',
@@ -80,23 +132,5 @@ export function decodeSession(encoded: string): SessionV1 {
   } catch {
     throw new SessionDecodeError('json', 'payload is not valid JSON');
   }
-  if (
-    typeof parsed === 'object' &&
-    parsed !== null &&
-    'version' in parsed &&
-    (parsed as { version: unknown }).version !== 1
-  ) {
-    throw new SessionDecodeError(
-      'unknown-version',
-      `unknown session schema version ${String((parsed as { version: unknown }).version)}; only version 1 exists`,
-    );
-  }
-  const result = sessionV1Schema.safeParse(parsed);
-  if (!result.success) {
-    throw new SessionDecodeError(
-      'schema',
-      result.error.issues[0]?.message ?? 'schema validation failed',
-    );
-  }
-  return result.data;
+  return validateSessionObject(parsed);
 }

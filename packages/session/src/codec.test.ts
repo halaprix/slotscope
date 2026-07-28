@@ -84,7 +84,7 @@ describe('bounds and rejection', () => {
   });
 
   it('rejects unknown schema versions with a recoverable message', () => {
-    const payload = JSON.stringify({ version: 2, future: true });
+    const payload = JSON.stringify({ version: 3, future: true });
     const encoded = Buffer.from(deflateSync(new TextEncoder().encode(payload))).toString(
       'base64url',
     );
@@ -93,7 +93,32 @@ describe('bounds and rejection', () => {
       throw new Error('expected rejection');
     } catch (error) {
       expect((error as SessionDecodeError).reason).toBe('unknown-version');
-      expect((error as SessionDecodeError).message).toContain('only version 1 exists');
+      expect((error as SessionDecodeError).message).toContain('versions 1 and 2 exist');
+    }
+  });
+
+  it('rejects a malformed v2 payload with the failing field path', () => {
+    const payload = JSON.stringify({
+      version: 2,
+      project: { sources: [{ path: 'Main.sol', content: 'contract A {}' }] },
+      environment: {
+        solcLongVersion: '0.8.36+commit.8a079791.Emscripten.clang',
+        evmVersion: 'cancun',
+        optimizer: { enabled: true, runs: 0 }, // runs below minimum
+        viaIR: false,
+      },
+      calls: [],
+      uiState: { selectedContract: null, pin: null, cursor: null },
+    });
+    const encoded = Buffer.from(deflateSync(new TextEncoder().encode(payload))).toString(
+      'base64url',
+    );
+    try {
+      decodeSession(encoded);
+      throw new Error('expected rejection');
+    } catch (error) {
+      expect((error as SessionDecodeError).reason).toBe('schema');
+      expect((error as SessionDecodeError).message).toContain('environment.optimizer.runs');
     }
   });
 

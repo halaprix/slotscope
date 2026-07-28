@@ -17,10 +17,13 @@ import CompilerWorker from '@slotscope/compiler/worker?worker';
 import fixtureSource from '@slotscope/fixtures/contracts/PackedInheritance.sol?raw';
 import {
   SessionDecodeError,
+  URL_BUDGET_CHARS,
   buildSession,
   decodeSession,
   encodeSession,
-  type SessionV1,
+  parseSessionFile,
+  serializeSessionFile,
+  type SessionV2,
 } from '@slotscope/session';
 import { useEffectiveMotion } from '../accessibility/useEffectiveMotion';
 import { AssemblyPane } from '../assembly/AssemblyPane';
@@ -35,7 +38,7 @@ import { resolveSelection } from './selectArtifact';
 import './app.css';
 
 /** Reads `#s=` from the URL once; a bad payload is recoverable, never fatal. */
-function readSessionFromUrl(): { session: SessionV1 | null; error: string | null } {
+function readSessionFromUrl(): { session: SessionV2 | null; error: string | null } {
   const hash = window.location.hash;
   if (!hash.startsWith('#s=')) return { session: null, error: null };
   try {
@@ -59,12 +62,37 @@ export function App() {
   if (initialSessionRef.current === null) {
     initialSessionRef.current = readSessionFromUrl();
   }
-  const pendingUiRef = useRef<SessionV1['uiState'] | null>(
+  const pendingUiRef = useRef<SessionV2['uiState'] | null>(
     initialSessionRef.current.session?.uiState ?? null,
   );
   const autoCompileRef = useRef(initialSessionRef.current.session !== null);
   const [status, setStatus] = useState<CompilerStatus>('starting');
-  const [settings, setSettings] = useState<CompileSettings>(DEFAULT_COMPILE_SETTINGS);
+  const [settings, setSettings] = useState<CompileSettings>(() => {
+    const env = initialSessionRef.current?.session?.environment;
+    return env === undefined
+      ? DEFAULT_COMPILE_SETTINGS
+      : {
+          optimizerEnabled: env.optimizer.enabled,
+          optimizerRuns: env.optimizer.runs,
+          viaIR: env.viaIR,
+        };
+  });
+  const [executeFacts, setExecuteFacts] = useState<{
+    calls: { fn: string; args: string[] }[];
+    cursor: number | null;
+  }>({ calls: [], cursor: null });
+  const [pendingReplay, setPendingReplay] = useState<{
+    calls: { fn: string; args: string[] }[];
+    cursor: number | null;
+  } | null>(() => {
+    const restored = initialSessionRef.current?.session ?? null;
+    return restored !== null && restored.calls.length > 0
+      ? {
+          calls: restored.calls.map((call) => ({ fn: call.fn, args: [...call.args] })),
+          cursor: restored.uiState.cursor,
+        }
+      : null;
+  });
   const [longVersion, setLongVersion] = useState<string | null>(null);
   const [source, setSource] = useState<string>(
     initialSessionRef.current.session?.project.sources[0]?.content ?? fixtureSource,
@@ -195,25 +223,63 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
 
-  const resultUsesDefaults =
-    result !== null &&
-    result.environment.optimizerEnabled === DEFAULT_COMPILE_SETTINGS.optimizerEnabled &&
-    result.environment.viaIR === DEFAULT_COMPILE_SETTINGS.viaIR;
-
-  function handleShare() {
-    if (result === null || !resultUsesDefaults) return;
-    const session = buildSession({
+  function currentSession(): SessionV2 | null {
+    if (result === null) return null;
+    return buildSession({
       sourceUtf8: result.source.utf8,
       selectedContract: selected?.fullyQualifiedName ?? null,
       pin:
         pinnedIndex !== null && selected !== null
           ? { contract: selected.fullyQualifiedName, instructionIndex: pinnedIndex }
           : null,
+      settings: {
+        optimizerEnabled: result.environment.optimizerEnabled,
+        optimizerRuns: result.environment.optimizerRuns,
+        viaIR: result.environment.viaIR,
+      },
+      calls: executeFacts.calls,
+      cursor: executeFacts.cursor,
     });
-    const url = `${window.location.origin}${window.location.pathname}#s=${encodeSession(session)}`;
+  }
+
+  function handleShare() {
+    const session = currentSession();
+    if (session === null) return;
+    const encoded = encodeSession(session);
+    if (encoded.length > URL_BUDGET_CHARS) return;
+    const url = `${window.location.origin}${window.location.pathname}#s=${encoded}`;
     setShareUrl(url);
     void navigator.clipboard?.writeText(url).catch(() => {
       // The visible URL field is the fallback when clipboard access is denied.
+    });
+  }
+
+  function handleExportFile() {
+    const session = currentSession();
+    if (session === null) return;
+    const blob = new Blob([serializeSessionFile(session)], { type: 'application/json' });
+    const anchor = document.createElement('a');
+    anchor.href = URL.createObjectURL(blob);
+    anchor.download = 'session.slotscope.json';
+    anchor.click();
+    URL.revokeObjectURL(anchor.href);
+  }
+
+  function handleImportFile(file: File) {
+    void file.text().then((text) => {
+      try {
+        const session = parseSessionFile(text);
+        // Importing routes through the same restore path as a share URL —
+        // one codepath, identical semantics.
+        window.location.hash = `#s=${encodeSession(session)}`;
+        window.location.reload();
+      } catch (error) {
+        setErrorText(
+          error instanceof SessionDecodeError
+            ? `This session file could not be imported (${error.reason}: ${error.message}).`
+            : String(error),
+        );
+      }
     });
   }
 
@@ -221,6 +287,15 @@ export function App() {
     result === null
       ? null
       : (result.artifacts.find((artifact) => artifact.id === selectedId) ?? null);
+
+  // Live share-size fact: measured against the hard 2,000-char URL budget.
+  const shareSize = useMemo(() => {
+    const session = currentSession();
+    if (session === null) return null;
+    return encodeSession(session).length;
+    // Recomputed from the same inputs currentSession reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result, selected, pinnedIndex, executeFacts]);
 
   const relationIndex = useMemo(
     () => (selected !== null && selected.deployable ? buildRelationIndex(selected) : null),
@@ -396,18 +471,44 @@ export function App() {
             artifact={selected}
             onTraceCursorPc={setTracePc}
             onResolutions={setTraceResolutions}
+            onSessionFacts={setExecuteFacts}
+            replay={pendingReplay}
+            onReplayDone={() => setPendingReplay(null)}
           />
 
           <section aria-label="Share" className="ss-pane">
             <h2>Share</h2>
-            {!resultUsesDefaults && (
-              <p className="ss-share-note">
-                Sharing non-default compiler settings arrives with session schema v2.
+            {shareSize !== null && (
+              <p className="ss-share-note" data-testid="share-size">
+                {shareSize.toLocaleString('en-US')} / {URL_BUDGET_CHARS.toLocaleString('en-US')} URL
+                characters
+                {shareSize > URL_BUDGET_CHARS && ' — over budget; use the file export instead'}
               </p>
             )}
-            <button type="button" onClick={handleShare} disabled={!resultUsesDefaults}>
+            <button
+              type="button"
+              onClick={handleShare}
+              disabled={shareSize === null || shareSize > URL_BUDGET_CHARS}
+            >
               Copy share link
-            </button>
+            </button>{' '}
+            <button type="button" onClick={handleExportFile} disabled={result === null}>
+              Export .slotscope.json
+            </button>{' '}
+            <label className="ss-import-label">
+              Import session file
+              <input
+                type="file"
+                accept=".json,application/json"
+                className="visually-hidden"
+                data-testid="import-session"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file !== undefined) handleImportFile(file);
+                  event.target.value = '';
+                }}
+              />
+            </label>
             {shareUrl !== null && (
               <input
                 readOnly

@@ -11,6 +11,7 @@ import {
   createExecutionClient,
   decodeOutputs,
   encodeCall,
+  functionSignature,
   isSupportedStaticType,
   type AbiFunction,
   type DecodedValue,
@@ -56,10 +57,18 @@ function abiFunctions(artifact: ContractArtifact): AbiFunction[] {
  * worker; aborting replaces the worker generation, which by design drops the
  * deployed state — the pane says so and offers redeploy.
  */
+export interface SessionCall {
+  fn: string;
+  args: string[];
+}
+
 export function ExecutePane({
   artifact,
   onTraceCursorPc,
   onResolutions,
+  onSessionFacts,
+  replay = null,
+  onReplayDone,
 }: {
   artifact: ContractArtifact | null;
   /** PC of the trace cursor step (call traces run the deployed code of the
@@ -67,6 +76,11 @@ export function ExecutePane({
   onTraceCursorPc?: (pc: number | null) => void;
   /** Semantic resolutions of the current trace (for the runtime storage group). */
   onResolutions?: (resolutions: readonly SemanticResolution[]) => void;
+  /** Successful calls since deploy + trace cursor, for session sharing. */
+  onSessionFacts?: (facts: { calls: SessionCall[]; cursor: number | null }) => void;
+  /** A restored session's call sequence to replay after deploy. */
+  replay?: { calls: SessionCall[]; cursor: number | null } | null;
+  onReplayDone?: () => void;
 }) {
   const clientRef = useRef<ExecutionClient | null>(null);
   const [status, setStatus] = useState<ExecutionStatus>('starting');
@@ -83,6 +97,8 @@ export function ExecutePane({
     observations: TraceObservations | null;
   } | null>(null);
   const [cursor, setCursor] = useState(0);
+  const [callLog, setCallLog] = useState<SessionCall[]>([]);
+  const replayRunningRef = useRef(false);
 
   // Layer 3: pure naming over the frozen trace observations. Only outer-
   // frame steps resolve against the selected artifact's layout — nested
@@ -133,6 +149,44 @@ export function ExecutePane({
     }
   }, [artifact?.id, deployedArtifactId]);
 
+  useEffect(() => {
+    onSessionFacts?.({ calls: callLog, cursor: trace !== null ? cursor : null });
+    // Report only when the facts themselves change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [callLog, cursor, trace]);
+
+  // Restored-session replay: deploy, re-run the recorded calls in order,
+  // then land the cursor. Deterministic by construction (same bytecode,
+  // fresh executor, same inputs); any failure stops the replay honestly.
+  useEffect(() => {
+    if (replay === null || artifact === null || !artifact.deployable || status !== 'ready') return;
+    if (replayRunningRef.current) return;
+    replayRunningRef.current = true;
+    void (async () => {
+      try {
+        await handleDeploy();
+        const fns = abiFunctions(artifact);
+        for (const call of replay.calls) {
+          const fn = fns.find((candidate) => functionSignature(candidate) === call.fn);
+          if (fn === undefined) {
+            setErrorText(`Restored call ${call.fn} does not exist on this contract.`);
+            break;
+          }
+          fn.inputs.forEach((_, i) => {
+            setArgs((prev) => ({ ...prev, [`${fn.name}:${i}`]: call.args[i] ?? '' }));
+          });
+          await handleCall(fn, call.args);
+        }
+        if (replay.cursor !== null) setCursor(replay.cursor);
+      } finally {
+        replayRunningRef.current = false;
+        onReplayDone?.();
+      }
+    })();
+    // One-shot per restored session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replay, artifact, status]);
+
   if (artifact === null || !artifact.deployable) {
     return (
       <section aria-label="Execute" className="ss-pane">
@@ -156,6 +210,7 @@ export function ExecutePane({
       if (result.success && result.createdAddressHex !== null) {
         setAddress(result.createdAddressHex);
         setDeployedArtifactId(artifact.id);
+        setCallLog([]);
       } else {
         setErrorText(`Deployment reverted: ${result.errorMessage ?? 'unknown error'}`);
       }
@@ -165,14 +220,14 @@ export function ExecutePane({
     }
   }
 
-  async function handleCall(fn: AbiFunction) {
+  async function handleCall(fn: AbiFunction, explicitValues?: string[]) {
     const client = clientRef.current;
     if (client === null || address === null) return;
     setErrorText(null);
     setProgress(0);
     setTrace(null);
     try {
-      const values = fn.inputs.map((input, i) => args[`${fn.name}:${i}`] ?? '');
+      const values = explicitValues ?? fn.inputs.map((input, i) => args[`${fn.name}:${i}`] ?? '');
       const dataHex = encodeCall(fn, values);
       const result = await client.execute({
         mode: 'call',
@@ -188,6 +243,9 @@ export function ExecutePane({
           observations: result.observations,
         });
         setCursor(result.trace.stepCount - 1);
+      }
+      if (result.success) {
+        setCallLog((log) => [...log, { fn: functionSignature(fn), args: values }]);
       }
       setOutcome({
         fnName: fn.name,

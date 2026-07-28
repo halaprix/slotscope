@@ -130,6 +130,29 @@
   padding: 2px 6px;
 }
 
+.ss-import-label {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--ss-font-mono);
+  font-size: var(--ss-font-size-small);
+  color: var(--ss-color-fg);
+  border: 1px solid var(--ss-color-control-border);
+  background: var(--ss-color-control-bg);
+  padding: 8px 16px;
+  border-radius: var(--ss-radius);
+  cursor: pointer;
+}
+
+.ss-import-label:hover {
+  border-color: var(--ss-color-control-hover-border);
+  background: var(--ss-color-control-hover-bg);
+}
+
+.ss-import-label:focus-within {
+  outline: var(--ss-focus-ring-width) solid var(--ss-color-focus);
+  outline-offset: 2px;
+}
+
 .ss-share-note {
   font-size: var(--ss-font-size-micro);
   color: var(--ss-color-fg-muted);

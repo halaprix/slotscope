@@ -77,7 +77,7 @@ test('an unknown-version payload is rejected with the schema message', async ({ 
     return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/u, '');
   });
   await page.goto(`/#s=${payload}`);
-  await expect(page.locator('[role="alert"]')).toContainText('only version 1 exists', {
+  await expect(page.locator('[role="alert"]')).toContainText('versions 1 and 2 exist', {
     timeout: 30_000,
   });
 });

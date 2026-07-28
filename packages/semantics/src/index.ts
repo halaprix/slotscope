@@ -8,3 +8,8 @@ export {
   sliceWord,
   type StaticLayoutIndex,
 } from './resolve.ts';
+export {
+  referenceVariablesBySlot,
+  resolveDerivedSlot,
+  resolveReferenceBaseSlot,
+} from './chains.ts';

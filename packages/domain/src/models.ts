@@ -57,6 +57,8 @@ export interface RawStorageLayout {
         readonly label?: string;
         readonly numberOfBytes: string;
         readonly base?: string;
+        readonly key?: string;
+        readonly value?: string;
         readonly members?: readonly {
           readonly astId: number;
           readonly contract: string;

@@ -7,6 +7,7 @@ import type {
   TraceObservations,
 } from '@slotscope/domain';
 import { LayoutDecodeError, decodeStorageLayout } from '@slotscope/layout';
+import { resolveDerivedSlot, resolveInferred, resolveReferenceBaseSlot } from './chains.ts';
 import type { StorageValueCell } from '@slotscope/domain';
 
 /** Slice a 32-byte word: byte offset 0 is the least-significant (rightmost). */
@@ -146,6 +147,11 @@ export function resolveAccesses(
 ): SemanticResolution[] {
   const index = buildStaticIndex(layout);
   return observations.storage.map(
-    (access) => resolveDirectSlot(access, index) ?? unresolved(access),
+    (access) =>
+      resolveDirectSlot(access, index) ??
+      resolveReferenceBaseSlot(access, index) ??
+      resolveDerivedSlot(access, index, observations) ??
+      resolveInferred(access) ??
+      unresolved(access),
   );
 }

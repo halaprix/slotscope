@@ -11,6 +11,10 @@
     "./worker": {
       "types": "./src/execution.worker.ts",
       "default": "./src/execution.worker.ts"
+    },
+    "./testing": {
+      "types": "./src/testing.ts",
+      "default": "./src/testing.ts"
     }
   },
   "dependencies": {

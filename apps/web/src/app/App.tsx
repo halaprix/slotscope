@@ -9,6 +9,7 @@ import {
 } from '@slotscope/compiler';
 import CompilerWorker from '@slotscope/compiler/worker?worker';
 import fixtureSource from '@slotscope/fixtures/contracts/PackedInheritance.sol?raw';
+import { useEffectiveMotion } from '../accessibility/useEffectiveMotion';
 
 const STATUS_TEXT: Record<CompilerStatus, string> = {
   uninitialized: 'Starting compiler…',
@@ -41,6 +42,7 @@ function summarizeArtifacts(output: SolcOutput): ArtifactSummary[] {
 }
 
 export function App() {
+  const { effective, overrideReduce, setOverrideReduce } = useEffectiveMotion();
   const clientRef = useRef<CompilerClient | null>(null);
   const [status, setStatus] = useState<CompilerStatus>('starting');
   const [longVersion, setLongVersion] = useState<string | null>(null);
@@ -107,6 +109,15 @@ export function App() {
         solc {EXECUTION_ENVIRONMENT.solcLongVersion} · {EXECUTION_ENVIRONMENT.evmVersion} ·
         optimizer off · via-IR off · one file (Main.sol)
       </p>
+
+      <label data-effective-motion={effective}>
+        <input
+          type="checkbox"
+          checked={overrideReduce}
+          onChange={(event) => setOverrideReduce(event.target.checked)}
+        />{' '}
+        Reduce motion
+      </label>
 
       <section aria-label="Source">
         <label htmlFor="source">Main.sol</label>

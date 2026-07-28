@@ -14,6 +14,7 @@
     "test:unit": "vitest run",
     "test:fixtures": "vitest run packages/fixtures",
     "test:e2e": "pnpm --filter @slotscope/web test:e2e",
+    "test:a11y": "pnpm --filter @slotscope/web exec playwright test e2e/accessibility.spec.ts",
     "fixtures:verify": "node scripts/verify-fixtures.ts",
     "build:check": "node scripts/check-bundle.ts",
     "deps:policy": "node scripts/check-dependency-policy.ts",

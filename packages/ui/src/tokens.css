@@ -1,0 +1,81 @@
+/**
+ * SlotScope v0.1 design tokens. Every implemented surface uses these custom
+ * properties; raw hex values outside this file are a review defect.
+ *
+ * Motion contract: --ss-duration-* collapse to 0ms when the effective motion
+ * preference is `reduce` (data-motion on the root element). Meaning is never
+ * carried by motion alone — every animated change has a persistent
+ * border/icon/text equivalent.
+ */
+:root {
+  /* Color (WCAG AA on --ss-color-bg) */
+  --ss-color-bg: #ffffff;
+  --ss-color-surface: #f4f5f7;
+  --ss-color-fg: #1a1d21;
+  --ss-color-fg-muted: #4b5560;
+  --ss-color-border: #c4ccd4;
+  --ss-color-accent: #0b5cad;
+  --ss-color-accent-surface: #e3eefc;
+  --ss-color-error: #b3261e;
+  --ss-color-error-surface: #fdecea;
+  --ss-color-warning: #7a5900;
+  --ss-color-warning-surface: #fff4d6;
+  --ss-color-pin: #6a3ab8;
+  --ss-color-pin-surface: #f0e8fd;
+  --ss-color-focus: #b34700;
+
+  /* Inheritance-owner identity: token plus text label, never color alone */
+  --ss-color-owner-a: #0b5cad;
+  --ss-color-owner-a-surface: #e3eefc;
+  --ss-color-owner-b: #1d6b45;
+  --ss-color-owner-b-surface: #e2f4ea;
+  --ss-color-owner-c: #6a3ab8;
+  --ss-color-owner-c-surface: #f0e8fd;
+
+  /* Spacing */
+  --ss-space-1: 0.25rem;
+  --ss-space-2: 0.5rem;
+  --ss-space-3: 1rem;
+  --ss-space-4: 1.5rem;
+
+  /* Type */
+  --ss-font-ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ss-font-mono: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, monospace;
+  --ss-font-size: 1rem;
+  --ss-font-size-small: 0.875rem;
+
+  /* Borders and focus */
+  --ss-radius: 4px;
+  --ss-border: 1px solid var(--ss-color-border);
+  --ss-focus-ring-width: 3px;
+
+  /* Motion (nonessential emphasis only) */
+  --ss-duration-emphasis: 150ms;
+  --ss-ease: cubic-bezier(0.2, 0, 0.2, 1);
+}
+
+/* Effective reduced motion: zero duration, persistent equivalents remain. */
+:root[data-motion='reduce'] {
+  --ss-duration-emphasis: 0ms;
+}
+
+/* High-contrast, always-visible keyboard focus. */
+:focus-visible {
+  outline: var(--ss-focus-ring-width) solid var(--ss-color-focus);
+  outline-offset: 2px;
+}
+
+body {
+  background: var(--ss-color-bg);
+  color: var(--ss-color-fg);
+  font-family: var(--ss-font-ui);
+  font-size: var(--ss-font-size);
+}
+
+/* Nonessential emphasis transition, collapses to instant under reduce. */
+.ss-emphasis {
+  transition:
+    background-color var(--ss-duration-emphasis) var(--ss-ease),
+    border-color var(--ss-duration-emphasis) var(--ss-ease),
+    outline-color var(--ss-duration-emphasis) var(--ss-ease);
+}

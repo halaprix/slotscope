@@ -1,5 +1,4 @@
 /**
- * Design tokens, focus ring, and motion primitives.
- * Populated by T11.
+ * Design tokens (tokens.css), focus ring, and motion primitives.
  */
-export {};
+export { effectiveMotion, type MotionPreference } from './motion.ts';

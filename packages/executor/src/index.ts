@@ -34,3 +34,4 @@ export {
   type AbiParameter,
   type DecodedValue,
 } from './abi.ts';
+export { stepNext, stepOut, stepOver, stepPrev } from './step-modes.ts';

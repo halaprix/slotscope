@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { EncodedTrace } from '@slotscope/domain';
-import { replayToCursor } from '@slotscope/executor';
+import { replayToCursor, stepNext, stepOut, stepOver, stepPrev } from '@slotscope/executor';
 
 export interface TracePaneProps {
   trace: EncodedTrace;
@@ -39,6 +39,46 @@ export function TracePane({ trace, calldataHex, returnDataHex, cursor, onCursor 
   return (
     <div className="ss-trace" data-testid="trace-pane">
       <div className="ss-trace-scrub">
+        <div className="ss-trace-steppers" role="group" aria-label="Step modes">
+          <button type="button" onClick={() => onCursor(0)} aria-label="Jump to start">
+            |&#x25C0;
+          </button>
+          <button
+            type="button"
+            onClick={() => onCursor(stepPrev(trace.steps, cursor))}
+            aria-label="Step back"
+          >
+            &#x25C0;
+          </button>
+          <button
+            type="button"
+            onClick={() => onCursor(stepNext(trace.steps, cursor))}
+            aria-label="Step in"
+          >
+            &#x25B6;
+          </button>
+          <button
+            type="button"
+            onClick={() => onCursor(stepOver(trace.steps, cursor))}
+            aria-label="Step over"
+          >
+            &#x25B6;&#x25B6;
+          </button>
+          <button
+            type="button"
+            onClick={() => onCursor(stepOut(trace.steps, cursor))}
+            aria-label="Step out"
+          >
+            &#x25B6;|
+          </button>
+          <button
+            type="button"
+            onClick={() => onCursor(trace.stepCount - 1)}
+            aria-label="Jump to end"
+          >
+            &#x25B6;&#x25B6;|
+          </button>
+        </div>
         <label>
           Step{' '}
           <input

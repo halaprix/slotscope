@@ -823,3 +823,14 @@ input[readonly] {
   color: var(--ss-color-fg-muted);
   margin: 0;
 }
+
+.ss-trace-steppers {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.ss-trace-steppers button {
+  padding: 4px 8px;
+  font-family: var(--ss-font-mono);
+  font-size: 0.62rem;
+}

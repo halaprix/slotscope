@@ -43,6 +43,33 @@ test('the trace pane shows machine state at the cursor (X5)', async ({ page }) =
   expect(stackHeading).toMatch(/Stack \([1-9]\d*\)/);
 });
 
+test('step modes navigate the timeline by keyboard (X6)', async ({ page }) => {
+  await callPositionValue(page);
+  const facts = page.locator('[data-testid="trace-cursor-facts"]');
+
+  await page.getByRole('button', { name: 'Jump to start' }).click();
+  await expect(facts).toContainText('#0');
+
+  await page.getByRole('button', { name: 'Step in' }).click();
+  await expect(facts).toContainText('#1');
+  // Single-frame run: step over behaves exactly like step in.
+  await page.getByRole('button', { name: 'Step over' }).click();
+  await expect(facts).toContainText('#2');
+  await page.getByRole('button', { name: 'Step back' }).click();
+  await expect(facts).toContainText('#1');
+  // Outer frame: step out runs to the end.
+  await page.getByRole('button', { name: 'Step out' }).click();
+  const last = await facts.textContent();
+
+  // The scrubber itself is keyboard-native: arrows move the cursor.
+  await page.getByRole('button', { name: 'Jump to start' }).click();
+  await page.getByLabel('Trace cursor').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(facts).toContainText('#1');
+  await page.keyboard.press('End');
+  expect(await facts.textContent()).toBe(last);
+});
+
 test('replayed state is consistent while scrubbing back and forth', async ({ page }) => {
   await callPositionValue(page);
   const facts = page.locator('[data-testid="trace-cursor-facts"]');

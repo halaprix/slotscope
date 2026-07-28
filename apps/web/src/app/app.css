@@ -740,3 +740,86 @@ input[readonly] {
 .ss-measured {
   color: var(--ss-color-accent);
 }
+
+/* ===== Trace inspector ===== */
+.ss-trace {
+  border: var(--ss-border);
+  border-radius: var(--ss-radius);
+  padding: var(--ss-space-2);
+  margin-top: var(--ss-space-2);
+}
+
+.ss-trace-scrub {
+  display: flex;
+  align-items: center;
+  gap: var(--ss-space-3);
+  flex-wrap: wrap;
+  font-size: var(--ss-font-size-small);
+}
+
+.ss-trace-scrub input[type='range'] {
+  width: 16rem;
+  accent-color: var(--ss-color-fg-muted);
+}
+
+.ss-trace-panes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--ss-space-3);
+  margin-top: var(--ss-space-2);
+}
+
+.ss-trace h3 {
+  font-family: var(--ss-font-ui);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ss-color-fg-muted);
+  margin: var(--ss-space-2) 0 var(--ss-space-1);
+}
+
+.ss-trace ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 12rem;
+  overflow-y: auto;
+  font-family: var(--ss-font-mono);
+  font-size: 0.66rem;
+  border: var(--ss-border);
+}
+
+.ss-trace li {
+  display: flex;
+  gap: var(--ss-space-2);
+  padding: 1px var(--ss-space-1);
+  overflow: hidden;
+}
+
+.ss-trace li code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ss-trace-slot-index {
+  color: var(--ss-color-fg-muted);
+  min-width: 3.4em;
+  text-align: right;
+  flex: none;
+}
+
+.ss-trace-data {
+  display: block;
+  font-family: var(--ss-font-mono);
+  font-size: 0.66rem;
+  overflow-wrap: anywhere;
+  border: var(--ss-border);
+  padding: var(--ss-space-1);
+}
+
+.ss-trace-empty {
+  font-size: 0.75rem;
+  color: var(--ss-color-fg-muted);
+  margin: 0;
+}

@@ -1,0 +1,57 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function callPositionValue(page: Page) {
+  await page.goto('/');
+  await expect(page.locator('[role="status"]')).toHaveAttribute('data-status', 'ready', {
+    timeout: 60_000,
+  });
+  await page.getByRole('button', { name: 'Compile' }).click();
+  await expect(page.getByRole('region', { name: 'Execute' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('[data-exec-status]')).toHaveAttribute('data-exec-status', 'ready', {
+    timeout: 60_000,
+  });
+  await page.getByRole('button', { name: 'Deploy locally' }).click();
+  await expect(page.locator('[data-testid="deployed-address"]')).toBeVisible({ timeout: 60_000 });
+  await page.getByLabel('positionValue argument candidate (uint128)').fill('5');
+  await page.getByRole('button', { name: 'Call', exact: true }).click();
+  await expect(page.locator('[data-testid="trace-pane"]')).toBeVisible({ timeout: 60_000 });
+}
+
+test('the trace pane shows machine state at the cursor (X5)', async ({ page }) => {
+  await callPositionValue(page);
+
+  const facts = page.locator('[data-testid="trace-cursor-facts"]');
+  // Lands on the final step with the run-level return data visible.
+  await expect(facts).toContainText('frame 0');
+  await expect(page.locator('[data-testid="trace-io"]')).toContainText('Calldata (36 B)');
+  await expect(page.locator('[data-testid="trace-io"]')).toContainText('0xbe4f7ab1');
+  await expect(page.locator('[data-testid="trace-io"]')).toContainText('Return data');
+  await expect(page.locator('[data-testid="trace-io"]')).toContainText('Storage writes (0)');
+
+  // Scrub to step 0: the machine is pristine before the first instruction.
+  await page.getByLabel('Trace cursor').fill('0');
+  await expect(facts).toContainText('#0');
+  await expect(facts).toContainText('PUSH1');
+  await expect(page.locator('[data-testid="trace-stack"]')).toContainText('Stack (0)');
+  await expect(page.locator('[data-testid="trace-memory"]')).toContainText('Memory (0 B)');
+  await expect(page.locator('[data-testid="trace-io"]')).toContainText('shown at the final step');
+
+  // A few steps in, the stack and memory have measured contents.
+  await page.getByLabel('Trace cursor').fill('6');
+  await expect(facts).toContainText('#6');
+  const stackHeading = await page.locator('[data-testid="trace-stack"] h3').textContent();
+  expect(stackHeading).toMatch(/Stack \([1-9]\d*\)/);
+});
+
+test('replayed state is consistent while scrubbing back and forth', async ({ page }) => {
+  await callPositionValue(page);
+  const facts = page.locator('[data-testid="trace-cursor-facts"]');
+
+  await page.getByLabel('Trace cursor').fill('20');
+  const at20 = await page.locator('[data-testid="trace-stack"]').textContent();
+  await page.getByLabel('Trace cursor').fill('3');
+  await page.getByLabel('Trace cursor').fill('20');
+  const at20again = await page.locator('[data-testid="trace-stack"]').textContent();
+  expect(at20again).toBe(at20);
+  await expect(facts).toContainText('#20');
+});

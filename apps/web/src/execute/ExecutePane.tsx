@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ContractArtifact } from '@slotscope/domain';
+import type { ContractArtifact, EncodedTrace } from '@slotscope/domain';
 import {
   ExecutionError,
   createExecutionClient,
@@ -12,6 +12,7 @@ import {
   type ExecutionStatus,
 } from '@slotscope/executor';
 import ExecutionWorker from '@slotscope/executor/worker?worker';
+import { TracePane } from '../trace/TracePane';
 
 const STATUS_TEXT: Record<ExecutionStatus, string> = {
   uninitialized: 'Starting executor…',
@@ -58,6 +59,12 @@ export function ExecutePane({ artifact }: { artifact: ContractArtifact | null })
   const [errorText, setErrorText] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [args, setArgs] = useState<Record<string, string>>({});
+  const [trace, setTrace] = useState<{
+    encoded: EncodedTrace;
+    calldataHex: string;
+    returnDataHex: string;
+  } | null>(null);
+  const [cursor, setCursor] = useState(0);
 
   useEffect(() => {
     const client = createExecutionClient(() => new ExecutionWorker());
@@ -78,6 +85,7 @@ export function ExecutePane({ artifact }: { artifact: ContractArtifact | null })
       setAddress(null);
       setDeployedArtifactId(null);
       setOutcome(null);
+      setTrace(null);
       clientRef.current?.reset();
     }
   }, [artifact?.id, deployedArtifactId]);
@@ -119,10 +127,24 @@ export function ExecutePane({ artifact }: { artifact: ContractArtifact | null })
     if (client === null || address === null) return;
     setErrorText(null);
     setProgress(0);
+    setTrace(null);
     try {
       const values = fn.inputs.map((input, i) => args[`${fn.name}:${i}`] ?? '');
       const dataHex = encodeCall(fn, values);
-      const result = await client.execute({ mode: 'call', toHex: address, payloadHex: dataHex });
+      const result = await client.execute({
+        mode: 'call',
+        toHex: address,
+        payloadHex: dataHex,
+        captureTrace: true,
+      });
+      if (result.trace !== null && result.trace.stepCount > 0) {
+        setTrace({
+          encoded: result.trace,
+          calldataHex: dataHex,
+          returnDataHex: result.returnDataHex,
+        });
+        setCursor(result.trace.stepCount - 1);
+      }
       setOutcome({
         fnName: fn.name,
         success: result.success,
@@ -145,6 +167,7 @@ export function ExecutePane({ artifact }: { artifact: ContractArtifact | null })
       setAddress(null);
       setDeployedArtifactId(null);
       setOutcome(null);
+      setTrace(null);
       void replaced.catch(() => {});
     }
   }
@@ -227,6 +250,16 @@ export function ExecutePane({ artifact }: { artifact: ContractArtifact | null })
             );
           })}
         </ul>
+      )}
+
+      {trace !== null && (
+        <TracePane
+          trace={trace.encoded}
+          calldataHex={trace.calldataHex}
+          returnDataHex={trace.returnDataHex}
+          cursor={cursor}
+          onCursor={setCursor}
+        />
       )}
 
       {outcome !== null && (

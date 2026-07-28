@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type CompilationResult } from '@slotscope/domain';
+import { type CompilationResult, type SemanticResolution } from '@slotscope/domain';
 import {
   CompileError,
   NormalizationError,
@@ -21,6 +21,7 @@ import { useEffectiveMotion } from '../accessibility/useEffectiveMotion';
 import { AssemblyPane } from '../assembly/AssemblyPane';
 import { SourceEditor, type SourceHighlight } from '../editor/SourceEditor';
 import { ExecutePane } from '../execute/ExecutePane';
+import { RuntimeStorage } from '../storage/RuntimeStorage';
 import { StorageGrid } from '../storage/StorageGrid';
 import { InstrumentHeader } from './InstrumentHeader';
 import { buildRelationIndex, innermostRangeAt } from './relationIndex';
@@ -72,6 +73,7 @@ export function App() {
   const [announcement, setAnnouncement] = useState('');
   const [solveTimeMs, setSolveTimeMs] = useState<number | null>(null);
   const [tracePc, setTracePc] = useState<number | null>(null);
+  const [traceResolutions, setTraceResolutions] = useState<readonly SemanticResolution[]>([]);
 
   useEffect(() => {
     const client = createCompilerClient(() => new CompilerWorker());
@@ -382,6 +384,7 @@ export function App() {
               declaringContracts={result.declaringContracts}
               ownerSuffixByContract={ownerSuffixByContract}
             />
+            <RuntimeStorage resolutions={traceResolutions} />
           </>
         )}
       </div>
@@ -433,7 +436,11 @@ export function App() {
             )}
           </section>
 
-          <ExecutePane artifact={selected} onTraceCursorPc={setTracePc} />
+          <ExecutePane
+            artifact={selected}
+            onTraceCursorPc={setTracePc}
+            onResolutions={setTraceResolutions}
+          />
 
           <section aria-label="Share" className="ss-pane">
             <h2>Share</h2>

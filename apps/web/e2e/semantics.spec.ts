@@ -71,3 +71,38 @@ test('a string form flip shows the migration badge on the exact write (S4)', asy
   // Transient/long data slots are named; the flow explains the long form.
   await expect(page.locator('.ss-obs-label').filter({ hasText: 's (data slot 0)' })).toBeVisible();
 });
+
+const ALLOWANCE_SOURCE =
+  'pragma solidity 0.8.36;\ncontract A { mapping(address => mapping(address => uint256)) internal allowance; function approve(address o, address s_, uint256 v) external { allowance[o][s_] = v; } }';
+
+test('nested mappings show the collapsed KeccakFlow and the runtime storage group (S5)', async ({
+  page,
+}) => {
+  await compileAndDeploy(page, ALLOWANCE_SOURCE);
+  await page.getByLabel('approve argument o (address)').fill(`0x${'aa'.repeat(20)}`);
+  await page.getByLabel('approve argument s_ (address)').fill(`0x${'bb'.repeat(20)}`);
+  await page.getByLabel('approve argument v (uint256)').fill('55');
+  await page.getByRole('button', { name: 'Call', exact: true }).click();
+
+  const observations = page.locator('[data-testid="trace-observations"]');
+  await expect(observations).toBeVisible({ timeout: 60_000 });
+
+  // The two-hop label resolves exactly.
+  const label = observations.locator('.ss-obs-label').first();
+  await expect(label).toHaveText(`allowance[0x${'aa'.repeat(20)}][0x${'bb'.repeat(20)}]`);
+
+  // The derivation flow renders nested levels and collapses beyond three.
+  const write = observations.locator('li.ss-obs').filter({ hasText: 'SSTORE' }).first();
+  await write.locator('summary').click();
+  const flow = write.locator('[data-testid="keccak-flow"]');
+  await expect(flow).toContainText('nested mapping hop');
+  await expect(flow.locator('[data-depth="2"]').first()).toBeVisible();
+  await expect(write.locator('[data-testid="keccak-flow-collapsed"]')).toContainText('collapsed');
+
+  // The Storage section gains the labeled runtime group.
+  const runtime = page.getByRole('region', { name: 'Runtime storage' });
+  await expect(runtime).toBeVisible();
+  await expect(runtime.locator('[data-testid="runtime-group"]')).toContainText('allowance');
+  await expect(runtime).toContainText('= 55');
+  await expect(runtime.locator('.ss-status-pill.is-exact')).toBeVisible();
+});

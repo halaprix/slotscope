@@ -998,3 +998,38 @@ input[readonly] {
   text-transform: none;
   letter-spacing: 0;
 }
+
+.ss-runtime-storage {
+  background: var(--ss-color-surface);
+  padding: 0 14px 14px;
+  min-width: 0;
+}
+
+.ss-runtime-storage h3 {
+  font-size: var(--ss-font-size-small);
+  font-weight: 500;
+  color: var(--ss-color-label);
+}
+
+.ss-runtime-group {
+  border: var(--ss-border);
+  border-radius: var(--ss-radius);
+  padding: var(--ss-space-1) var(--ss-space-2);
+  margin-bottom: var(--ss-space-2);
+}
+
+.ss-runtime-var {
+  font-family: var(--ss-font-mono);
+  font-size: 0.7rem;
+  color: var(--ss-color-label);
+  letter-spacing: 0.08em;
+}
+
+.ss-runtime-group ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: 0.7rem;
+  display: grid;
+  gap: 3px;
+}

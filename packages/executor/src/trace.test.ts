@@ -39,7 +39,7 @@ function synthCapture(
 ): CapturedStep[] {
   const captured: CapturedStep[] = [];
   let stack: string[] = [];
-  let words: string[] = [];
+  const words: string[] = [];
   let storage: Record<string, string> = {};
   for (const [index, operation] of operations.entries()) {
     captured.push({

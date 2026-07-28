@@ -107,3 +107,13 @@ correctness/benchmark gates. e2e assertions that check computed values
 
 Light theme, landing page, logo/brand assets beyond the header glyph,
 any v0.2 execution UI.
+
+### Deviation: presentation-only syntax highlighting (DS8)
+
+The v0.1 plan called for a plain-text editor. The design phase (owner
+approved) added lexical Solidity highlighting via
+`@replit/codemirror-lang-solidity@6.0.2` — a lezer grammar used purely for
+token colors in the instrument palette. It is never a source of facts:
+diagnostics, ranges, identities, and layout still come exclusively from solc
+output and the AST. Comment text on the active-line band holds a measured
+4.75:1.

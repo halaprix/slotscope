@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { lintGutter, lintKeymap, setDiagnostics, type Diagnostic } from '@codemirror/lint';
 import { searchKeymap } from '@codemirror/search';
 import { EditorState, StateEffect, StateField } from '@codemirror/state';
@@ -11,7 +12,35 @@ import {
   lineNumbers,
   type DecorationSet,
 } from '@codemirror/view';
+import { tags } from '@lezer/highlight';
+import { solidity } from '@replit/codemirror-lang-solidity';
 import { Utf8IndexMap, type CompilerDiagnostic } from '@slotscope/domain';
+
+/**
+ * Presentation-only lexical highlighting in the instrument palette.
+ * The lezer grammar colors tokens and is NEVER a source of facts — solc
+ * output and the AST remain the only semantic truth. Every color holds
+ * WCAG AA on the pane; the pin cyan is deliberately absent.
+ */
+const instrumentHighlight = HighlightStyle.define([
+  { tag: [tags.keyword, tags.modifier], color: '#e3c793' },
+  { tag: [tags.typeName, tags.standard(tags.typeName)], color: '#93a9e6' },
+  { tag: [tags.number, tags.literal], color: '#f0a93c' },
+  { tag: [tags.string, tags.special(tags.string)], color: '#a8c47c' },
+  {
+    tag: [tags.comment, tags.docComment, tags.lineComment, tags.blockComment],
+    color: '#938a7c',
+    fontStyle: 'italic',
+  },
+  {
+    tag: [tags.function(tags.variableName), tags.function(tags.definition(tags.variableName))],
+    color: '#e6e0d6',
+    fontWeight: '600',
+  },
+  { tag: [tags.definition(tags.variableName), tags.propertyName], color: '#e6e0d6' },
+  { tag: [tags.operator, tags.punctuation, tags.bracket], color: '#b7ae9f' },
+  { tag: [tags.bool, tags.atom], color: '#eb93a6' },
+]);
 
 /** A source range to emphasize, in UTF-8 byte offsets of the compiled source. */
 export interface SourceHighlight {
@@ -143,6 +172,8 @@ export function SourceEditor({
           highlightActiveLine(),
           history(),
           lintGutter(),
+          solidity,
+          syntaxHighlighting(instrumentHighlight),
           highlightField,
           spineField,
           keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, ...lintKeymap]),

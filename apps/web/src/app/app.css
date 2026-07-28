@@ -364,12 +364,11 @@ input[readonly] {
   font-variant-numeric: tabular-nums;
 }
 
-.cm-activeLineGutter {
+/* Beat CodeMirror's injected default theme (it lands later in <head>) with
+   specificity: the active band must stay dark enough for muted-text AA. */
+[data-testid='source-editor'] .cm-editor .cm-activeLineGutter,
+[data-testid='source-editor'] .cm-editor .cm-line.cm-activeLine {
   background: var(--ss-color-raised);
-}
-
-.cm-activeLine {
-  background: rgba(255, 255, 255, 0.03);
 }
 
 /* Owner spine: declaring contract per line, color + consistent geometry. */

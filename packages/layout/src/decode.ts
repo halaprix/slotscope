@@ -28,6 +28,11 @@ interface Budget {
   slots: Set<string>;
 }
 
+/** Budget math happens in Number space; huge bigints saturate safely. */
+function clampToBudget(count: bigint): number {
+  return Number(count > 100_000n ? 100_000n : count);
+}
+
 const SLOT_BYTES = 32n;
 
 /**
@@ -64,6 +69,24 @@ export function decodeStorageLayout(
     );
   }
 
+  interface CollapsedSite {
+    path: string;
+    typeId: string;
+    typeLabel: string;
+    startSlot: bigint;
+    numberOfBytes: bigint;
+    declaringContract: string | null;
+    astId: number | null;
+    byteOffset?: number;
+  }
+
+  function pushCollapsed(
+    reason: 'unsupported-encoding' | 'unsupported-length' | 'materialization-limit',
+    site: CollapsedSite,
+  ): void {
+    items.push({ kind: 'collapsed', byteOffset: 0, ...site, reason });
+  }
+
   function expand(
     typeId: string,
     slot: bigint,
@@ -88,15 +111,13 @@ export function decodeStorageLayout(
     const typeLabel = type.label ?? typeId;
 
     if (encoding !== 'inplace') {
-      items.push({
-        kind: 'collapsed',
+      pushCollapsed('unsupported-encoding', {
         path,
         typeId,
         typeLabel,
         startSlot: slot,
         byteOffset,
         numberOfBytes,
-        reason: 'unsupported-encoding',
         declaringContract: declaring,
         astId,
       });
@@ -129,15 +150,13 @@ export function decodeStorageLayout(
 
     // Leaf value.
     if (numberOfBytes > SLOT_BYTES) {
-      items.push({
-        kind: 'collapsed',
+      pushCollapsed('unsupported-encoding', {
         path,
         typeId,
         typeLabel,
         startSlot: slot,
         byteOffset,
         numberOfBytes,
-        reason: 'unsupported-encoding',
         declaringContract: declaring,
         astId,
       });
@@ -179,15 +198,12 @@ export function decodeStorageLayout(
       );
     }
     if (lengthMatch?.[1] === undefined) {
-      items.push({
-        kind: 'collapsed',
+      pushCollapsed('unsupported-length', {
         path,
         typeId,
         typeLabel,
         startSlot,
-        byteOffset: 0,
         numberOfBytes,
-        reason: 'unsupported-length',
         declaringContract: declaring,
         astId,
       });
@@ -197,22 +213,18 @@ export function decodeStorageLayout(
     const baseBytes = parseBigint(baseType.numberOfBytes, path);
 
     // Guard before materializing: a huge exact span collapses, never hangs.
-    const projectedCells = budget.cells + Number(length > 100_000n ? 100_000n : length);
+    const projectedCells = budget.cells + clampToBudget(length);
     const projectedSlots = numberOfBytes / SLOT_BYTES + 1n;
     if (
       projectedCells > limits.maxCells ||
-      budget.slots.size + Number(projectedSlots > 100_000n ? 100_000n : projectedSlots) >
-        limits.maxSlots
+      budget.slots.size + clampToBudget(projectedSlots) > limits.maxSlots
     ) {
-      items.push({
-        kind: 'collapsed',
+      pushCollapsed('materialization-limit', {
         path,
         typeId,
         typeLabel,
         startSlot,
-        byteOffset: 0,
         numberOfBytes,
-        reason: 'materialization-limit',
         declaringContract: declaring,
         astId,
       });
@@ -247,15 +259,13 @@ export function decodeStorageLayout(
     budget.cells += 1;
     budget.slots.add(cell.slot.toString());
     if (budget.cells > limits.maxCells || budget.slots.size > limits.maxSlots) {
-      items.push({
-        kind: 'collapsed',
+      pushCollapsed('materialization-limit', {
         path: cell.path,
         typeId: cell.typeId,
         typeLabel: cell.typeLabel,
         startSlot: cell.slot,
         byteOffset: cell.byteOffset,
         numberOfBytes: BigInt(cell.byteLength),
-        reason: 'materialization-limit',
         declaringContract: cell.declaringContract,
         astId: cell.astId,
       });

@@ -39,24 +39,17 @@ interface AstNode {
   nodes?: AstNode[];
 }
 
-/** Source byte position of each contract declaration, from the file AST. */
-function contractPositions(output: SolcOutput): Map<string, number> {
-  const positions = new Map<string, number>();
-  const ast = output.sources?.[SOURCE_PATH]?.ast as AstNode | undefined;
-  for (const node of ast?.nodes ?? []) {
-    if (node.nodeType === 'ContractDefinition' && node.name !== undefined) {
-      const start = parseInt((node.src ?? '0:0:0').split(':')[0] ?? '0', 10);
-      positions.set(node.name, start);
-    }
-  }
-  return positions;
+interface ContractAstFacts {
+  /** Byte spans of contract declarations, in source order. */
+  spans: { name: string; byteStart: number; byteLength: number }[];
+  /** AST variable-declaration id → declaring contract name. */
+  declaringContracts: Record<number, string>;
 }
 
-/** Source byte spans of contract declarations, in source order. */
-function contractSpans(
-  output: SolcOutput,
-): { name: string; byteStart: number; byteLength: number }[] {
-  const spans: { name: string; byteStart: number; byteLength: number }[] = [];
+/** Single walk over the file AST for every contract-declaration fact. */
+function walkContractAst(output: SolcOutput): ContractAstFacts {
+  const spans: ContractAstFacts['spans'] = [];
+  const declaringContracts: Record<number, string> = {};
   const ast = output.sources?.[SOURCE_PATH]?.ast as AstNode | undefined;
   for (const node of ast?.nodes ?? []) {
     if (node.nodeType !== 'ContractDefinition' || node.name === undefined) continue;
@@ -66,24 +59,14 @@ function contractSpans(
       byteStart: parseInt(start ?? '0', 10),
       byteLength: parseInt(length ?? '0', 10),
     });
-  }
-  spans.sort((a, b) => a.byteStart - b.byteStart);
-  return spans;
-}
-
-/** AST variable-declaration id → declaring contract name. */
-function declaringContractMap(output: SolcOutput): Record<number, string> {
-  const map: Record<number, string> = {};
-  const ast = output.sources?.[SOURCE_PATH]?.ast as AstNode | undefined;
-  for (const contractNode of ast?.nodes ?? []) {
-    if (contractNode.nodeType !== 'ContractDefinition' || contractNode.name === undefined) continue;
-    for (const member of contractNode.nodes ?? []) {
+    for (const member of node.nodes ?? []) {
       if (member.nodeType === 'VariableDeclaration' && member.id !== undefined) {
-        map[member.id] = contractNode.name;
+        declaringContracts[member.id] = node.name;
       }
     }
   }
-  return map;
+  spans.sort((a, b) => a.byteStart - b.byteStart);
+  return { spans, declaringContracts };
 }
 
 function normalizeDiagnostics(output: SolcOutput): CompilerDiagnostic[] {
@@ -126,7 +109,8 @@ export async function normalize(
   output: SolcOutput,
 ): Promise<CompilationResult> {
   const sourceHash = await sha256Hex(sourceUtf8);
-  const positions = contractPositions(output);
+  const astFacts = walkContractAst(output);
+  const positions = new Map(astFacts.spans.map((span) => [span.name, span.byteStart]));
   const diagnostics = normalizeDiagnostics(output);
 
   const artifacts: ContractArtifact[] = [];
@@ -214,7 +198,7 @@ export async function normalize(
     source: { id: 0, path: SOURCE_PATH, utf8: sourceUtf8, sha256: sourceHash },
     diagnostics,
     artifacts,
-    declaringContracts: declaringContractMap(output),
-    contractSpans: contractSpans(output),
+    declaringContracts: astFacts.declaringContracts,
+    contractSpans: astFacts.spans,
   });
 }

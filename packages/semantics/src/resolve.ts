@@ -11,6 +11,7 @@ import { resolveDerivedSlot, resolveInferred, resolveReferenceBaseSlot } from '.
 import { accessCostNote, decodeStringSlot } from './strings.ts';
 import type { StorageValueCell } from '@slotscope/domain';
 import { padWord, trimHexZeros, wordToBigInt } from '@slotscope/domain';
+import { resolution } from './resolution.ts';
 
 /** Slice a 32-byte word: byte offset 0 is the least-significant (rightmost). */
 export function sliceWord(wordHex64: string, byteOffset: number, byteLength: number): string {
@@ -104,27 +105,19 @@ export function resolveDirectSlot(
       depth: 1,
     })),
   ];
-  return {
-    accessId: `step-${access.stepIndex}`,
-    stepIndex: access.stepIndex,
-    kind: access.kind,
+  return resolution(access, {
     status: 'exact',
     label,
     decodedValues: decodeCells(cells, access.valueHex),
     reasoning,
     baseVariable: cells[0]!.path.split(/[.[]/)[0] ?? null,
-    accessCostNote: null,
-    migration: null,
-  };
+  });
 }
 
 export function unresolved(access: StorageAccessObservation): SemanticResolution {
-  return {
-    accessId: `step-${access.stepIndex}`,
-    stepIndex: access.stepIndex,
-    kind: access.kind,
+  // Roadmap: unresolved accesses still show the raw slot and value.
+  return resolution(access, {
     status: 'unresolved',
-    label: null,
     decodedValues:
       access.valueHex === null
         ? []
@@ -135,11 +128,7 @@ export function unresolved(access: StorageAccessObservation): SemanticResolution
         depth: 0,
       },
     ],
-    // Roadmap: unresolved accesses still show the raw slot and value.
-    baseVariable: null,
-    accessCostNote: null,
-    migration: null,
-  };
+  });
 }
 
 /**

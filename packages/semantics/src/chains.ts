@@ -9,6 +9,7 @@ import type {
 import { displayTypedValue, sliceWord, type StaticLayoutIndex } from './resolve.ts';
 import { decodeStringChunk } from './strings.ts';
 import { trimHexZeros } from '@slotscope/domain';
+import { resolution } from './resolution.ts';
 
 /** Struct-member span allowed after a hash (slots). Cut-line: one level. */
 const MAX_MEMBER_DELTA = 1024n;
@@ -301,18 +302,13 @@ export function resolveDerivedSlot(
     });
   }
 
-  return {
-    accessId: `step-${access.stepIndex}`,
-    stepIndex: access.stepIndex,
-    kind: access.kind,
+  return resolution(access, {
     status: 'exact',
     label,
     decodedValues,
     reasoning,
     baseVariable: grounded.baseVariable,
-    accessCostNote: null,
-    migration: null,
-  };
+  });
 }
 
 /** Dynamic-array/bytes base slots hold the length: name them directly. */
@@ -325,10 +321,7 @@ export function resolveReferenceBaseSlot(
   if (ref === undefined || ref.encoding === 'mapping') return null;
   const isArray = ref.encoding === 'dynamic_array';
   const label = isArray ? `${ref.name}.length` : ref.name;
-  return {
-    accessId: `step-${access.stepIndex}`,
-    stepIndex: access.stepIndex,
-    kind: access.kind,
+  return resolution(access, {
     status: 'exact',
     label,
     decodedValues:
@@ -350,9 +343,7 @@ export function resolveReferenceBaseSlot(
       },
     ],
     baseVariable: ref.name,
-    accessCostNote: null,
-    migration: null,
-  };
+  });
 }
 
 /**
@@ -375,21 +366,13 @@ export function resolveInferred(
     expr.kind === 'keccak' ||
     (expr.kind === 'add' && (expr.a.kind === 'keccak' || expr.b.kind === 'keccak'));
   if (!hashShaped) return null;
-  return {
-    accessId: `step-${access.stepIndex}`,
-    stepIndex: access.stepIndex,
-    kind: access.kind,
+  return resolution(access, {
     status: 'inferred',
-    label: null,
-    decodedValues: [],
     reasoning: [
       {
         fact: 'the shadow stack shows a hash-derived slot, but no recorded keccak grounds it',
         depth: 0,
       },
     ],
-    baseVariable: null,
-    accessCostNote: null,
-    migration: null,
-  };
+  });
 }

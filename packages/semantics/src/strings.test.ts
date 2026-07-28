@@ -4,7 +4,7 @@ import { compileCreationBytecode } from '@slotscope/executor/testing';
 import solc from 'solc';
 import { describe, expect, it } from 'vitest';
 import { resolveAccesses } from './resolve.ts';
-import { decodeStringSlot } from './strings.ts';
+import { decodeStringChunk, decodeStringSlot } from './strings.ts';
 
 /** Corpus part 2 (plan S3): strings, migration, and the unresolved case. */
 const CORPUS_SOURCE = `// SPDX-License-Identifier: MIT
@@ -60,6 +60,24 @@ async function deployedCorpus() {
   expect(deployed.success).toBe(true);
   return { executor, address: deployed.createdAddressHex!, layout: corpusLayout() };
 }
+
+describe('non-canonical encodings and chunk previews (S7 review fixes)', () => {
+  it('classifies non-canonical markers as invalid instead of claiming a form', () => {
+    // Even low byte but length 33 > 31: not a canonical short form.
+    expect(decodeStringSlot('0'.repeat(62) + '42', true).form).toBe('invalid');
+    // Odd marker encoding length 1 < 32: not a canonical long form.
+    expect(decodeStringSlot(3n.toString(16).padStart(64, '0'), true).form).toBe('invalid');
+  });
+
+  it('chunk previews strip only trailing padding, never truncating at embedded NULs', () => {
+    const withPadding = Buffer.from('hello').toString('hex').padEnd(64, '0');
+    expect(decodeStringChunk(withPadding)).toBe('hello');
+    const embeddedNul = Buffer.from('a\u0000b').toString('hex').padEnd(64, '0');
+    const preview = decodeStringChunk(embeddedNul);
+    expect(preview.length).toBe(3); // NUL preserved, not a truncation point
+    expect(preview.endsWith('b')).toBe(true);
+  });
+});
 
 describe('string forms (S3)', () => {
   it('decodes short and long slot forms', () => {

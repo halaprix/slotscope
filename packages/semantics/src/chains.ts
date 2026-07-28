@@ -71,7 +71,12 @@ function groundHash(
 
     const describeKey = (keyTypeId: string | undefined): { display: string; label: string } => {
       const keyLabel = (keyTypeId !== undefined ? types[keyTypeId]?.label : undefined) ?? 'uint256';
-      return { display: displayTypedValue(keyLabel, keyWord), label: keyLabel };
+      // Fixed-width bytes keys are LEFT-aligned in the hashed key word;
+      // slice to the declared width before display.
+      const bytesMatch = /^bytes(\d+)$/.exec(keyLabel);
+      const keySlice =
+        bytesMatch !== null ? keyWord.slice(0, parseInt(bytesMatch[1]!, 10) * 2) : keyWord;
+      return { display: displayTypedValue(keyLabel, keySlice), label: keyLabel };
     };
 
     const staticRef = refs.get(BigInt(`0x${parentWord}`).toString());
@@ -274,7 +279,7 @@ export function resolveDerivedSlot(
     if (access.valueHex !== null) {
       decodedValues.push({
         path: label,
-        typeLabel: isString === true ? 'string chunk' : 'bytes chunk',
+        typeLabel: isString === true ? 'string chunk (lossy word preview)' : 'bytes chunk',
         display:
           isString === true
             ? JSON.stringify(decodeStringChunk(access.valueHex))

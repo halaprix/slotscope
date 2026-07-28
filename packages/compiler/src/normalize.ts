@@ -139,6 +139,11 @@ export async function normalize(
     let instructions: ContractArtifact['instructions'] = [];
     let relations: readonly SourceAssemblyRelation[] = [];
     if (deployable) {
+      if (sourceMap === '') {
+        // An empty map would decode as one inherited entry and silently
+        // discard the rest of the code as data — fail closed instead.
+        throw new NormalizationError(fullyQualifiedName, 'deployed source map is missing');
+      }
       let entries;
       try {
         entries = decodeSourceMap(sourceMap);

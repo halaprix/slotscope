@@ -227,6 +227,12 @@ describe('normalize failure modes', () => {
     ).rejects.toThrow(/3 entries for 1 instructions/);
   });
 
+  it('fails closed when a deployable artifact has no source map', async () => {
+    await expect(normalize('job-1', 'x', base({ object: '6001', sourceMap: '' }))).rejects.toThrow(
+      /deployed source map is missing/,
+    );
+  });
+
   it('treats code bytes beyond the source map as a data section, not instructions', async () => {
     // PUSH1 0x01, STOP followed by embedded constant bytes that would be a
     // truncated PUSH20 ('73…') if decoded as code.

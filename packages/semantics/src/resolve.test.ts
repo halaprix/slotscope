@@ -100,3 +100,31 @@ describe('direct-slot resolution on the public fixture (S1)', () => {
     expect(resolution!.status).toBe('unresolved');
   });
 });
+
+describe('codex-review honesty guards (S7)', () => {
+  const layout = fixtureLayout();
+
+  it('never gives transient accesses persistent-layout names', () => {
+    const word = 1n.toString(16).padStart(64, '0');
+    const [resolution] = resolveAccesses(
+      { keccak: [], storage: [access('0', word, 'tstore')] },
+      layout,
+    );
+    expect(resolution!.status).toBe('unresolved');
+    expect(resolution!.label).toBeNull();
+    expect(resolution!.reasoning[0]!.fact).toContain('transient storage');
+    // The cost fact still applies.
+    expect(resolution!.accessCostNote).toBe('transient · 100 gas');
+  });
+
+  it('never resolves nested-frame accesses against the outer layout', () => {
+    const word = 1n.toString(16).padStart(64, '0');
+    const [resolution] = resolveAccesses(
+      { keccak: [], storage: [access('0', word)] },
+      layout,
+      { resolvableSteps: new Set([999]) }, // access step 7 is NOT resolvable
+    );
+    expect(resolution!.status).toBe('unresolved');
+    expect(resolution!.reasoning[0]!.fact).toContain('nested call frame');
+  });
+});

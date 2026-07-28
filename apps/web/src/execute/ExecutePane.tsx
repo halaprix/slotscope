@@ -84,14 +84,18 @@ export function ExecutePane({
   } | null>(null);
   const [cursor, setCursor] = useState(0);
 
-  // Layer 3: pure naming over the frozen trace observations.
-  const resolutions = useMemo(
-    () =>
-      trace !== null && trace.observations !== null && artifact !== null
-        ? resolveAccesses(trace.observations, artifact.storageLayout)
-        : [],
-    [trace, artifact],
-  );
+  // Layer 3: pure naming over the frozen trace observations. Only outer-
+  // frame steps resolve against the selected artifact's layout — nested
+  // frames touch other contracts' storage and stay honestly unresolved.
+  const resolutions = useMemo(() => {
+    if (trace === null || trace.observations === null || artifact === null) return [];
+    const outerSteps = new Set(
+      trace.encoded.steps.filter((step) => step.depth === 0).map((step) => step.stepIndex),
+    );
+    return resolveAccesses(trace.observations, artifact.storageLayout, {
+      resolvableSteps: outerSteps,
+    });
+  }, [trace, artifact]);
 
   useEffect(() => {
     onResolutions?.(resolutions);

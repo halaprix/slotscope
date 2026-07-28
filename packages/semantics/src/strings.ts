@@ -5,9 +5,10 @@
  */
 
 export interface StringForm {
-  readonly form: 'short' | 'long';
+  /** `invalid`: a non-canonical encoding (e.g. assembly-corrupted slot). */
+  readonly form: 'short' | 'long' | 'invalid';
   readonly byteLength: number;
-  /** Decoded text for short string values; null for long markers/bytes. */
+  /** Decoded text for short string values; null for long/invalid forms. */
   readonly text: string | null;
 }
 
@@ -16,6 +17,9 @@ export function decodeStringSlot(valueHex: string, isString: boolean): StringFor
   const lowByte = parseInt(padded.slice(62, 64), 16);
   if (lowByte % 2 === 0) {
     const byteLength = lowByte / 2;
+    // Canonical short form holds at most 31 bytes; anything longer cannot
+    // be a Solidity-written value.
+    if (byteLength > 31) return { form: 'invalid', byteLength, text: null };
     let text: string | null = null;
     if (isString) {
       const bytes = padded.slice(0, byteLength * 2);
@@ -24,15 +28,25 @@ export function decodeStringSlot(valueHex: string, isString: boolean): StringFor
     }
     return { form: 'short', byteLength, text };
   }
-  const byteLength = Number((BigInt(`0x${padded}`) - 1n) / 2n);
-  return { form: 'long', byteLength, text: null };
+  const marker = BigInt(`0x${padded}`);
+  const byteLengthBig = (marker - 1n) / 2n;
+  // Canonical long form encodes length >= 32 and nothing else in the word.
+  if (byteLengthBig < 32n || byteLengthBig > 1n << 62n) {
+    return { form: 'invalid', byteLength: Number(byteLengthBig & 0xffffffffn), text: null };
+  }
+  return { form: 'long', byteLength: Number(byteLengthBig), text: null };
 }
 
-/** Decode a full data-region word of a string as text (chunk of the value). */
+/**
+ * Lossy per-word text preview of a string data chunk: only TRAILING zero
+ * padding is stripped (embedded NULs and code points split across the
+ * 32-byte word boundary render as replacement characters — callers label
+ * this as a preview, never as the reassembled value).
+ */
 export function decodeStringChunk(wordHex: string): string {
-  const bytes = Uint8Array.from(wordHex.match(/../g)?.map((b) => parseInt(b, 16)) ?? []);
-  const end = bytes.findIndex((b) => b === 0);
-  return new TextDecoder().decode(end === -1 ? bytes : bytes.subarray(0, end));
+  const trimmed = wordHex.replace(/(00)+$/u, '');
+  const bytes = Uint8Array.from(trimmed.match(/../g)?.map((b) => parseInt(b, 16)) ?? []);
+  return new TextDecoder().decode(bytes);
 }
 
 /** Cancun access-cost display facts (not a gas model). */

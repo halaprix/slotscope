@@ -14,6 +14,7 @@ contract Corpus {
     mapping(uint256 => Pair) internal mp;                               // slot 1
     uint256[] internal arr;                                             // slot 2
     uint64[] internal packedArr;                                        // slot 3
+    mapping(bytes4 => uint256) internal mb;                             // slot 4
 
     struct Pair { uint256 a; uint256 b; }
 
@@ -24,6 +25,7 @@ contract Corpus {
     function pushArr(uint256 v) external { arr.push(v); }
     function setArr(uint256 i, uint256 v) external { arr[i] = v; }
     function pushPacked(uint64 v) external { packedArr.push(v); }
+    function setMb(bytes4 k, uint256 v) external { mb[k] = v; }
 }
 `;
 
@@ -65,6 +67,23 @@ async function deployedCorpus() {
 
 const OWNER = `0x${'aa'.repeat(20)}`;
 const SPENDER = `0x${'bb'.repeat(20)}`;
+
+describe('fixed-width bytes mapping keys (S7 review fix)', () => {
+  it('renders bytes4 keys at their declared width, not padded to 32 bytes', async () => {
+    const { executor, address, layout } = await deployedCorpus();
+    const result = await executor.call(
+      {
+        toHex: address,
+        dataHex: encodeCall(fn('setMb', ['bytes4', 'uint256']), ['0xdeadbeef', '9']),
+      },
+      { captureTrace: true },
+    );
+    expect(result.success).toBe(true);
+    const write = resolveAccesses(result.observations!, layout).find((r) => r.kind === 'sstore')!;
+    expect(write.status).toBe('exact');
+    expect(write.label).toBe('mb[0xdeadbeef]');
+  });
+});
 
 describe('keccak-chain resolution (S2, roadmap acceptance)', () => {
   it('resolves the nested allowance mapping to an Exact two-hop label', async () => {

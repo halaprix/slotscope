@@ -146,19 +146,72 @@ export function unresolved(access: StorageAccessObservation): SemanticResolution
  * observations are never mutated. S1 resolves static slots; keccak chains,
  * strings, and cost facts layer on in S2/S3.
  */
+export interface ResolveOptions {
+  /**
+   * Steps whose accesses may be resolved against this layout (the outer
+   * call frame). Accesses outside the set touch ANOTHER contract's storage
+   * and must never receive this contract's names (cross-frame honesty).
+   * Omit to resolve everything (single-frame traces).
+   */
+  readonly resolvableSteps?: ReadonlySet<number>;
+}
+
+/** Transient storage has its own layout, which v0.5 does not request. */
+function transientUnresolved(access: StorageAccessObservation): SemanticResolution {
+  return {
+    ...unresolved(access),
+    reasoning: [
+      {
+        fact: 'transient storage (TLOAD/TSTORE): the persistent storage layout does not apply, and the transient layout is not requested in v0.5',
+        depth: 0,
+      },
+    ],
+  };
+}
+
+function nestedFrameUnresolved(access: StorageAccessObservation): SemanticResolution {
+  return {
+    ...unresolved(access),
+    reasoning: [
+      {
+        fact: "access occurred in a nested call frame — it touches another contract's storage; cross-frame resolution is out of v0.5 scope",
+        depth: 0,
+      },
+    ],
+  };
+}
+
 export function resolveAccesses(
   observations: TraceObservations,
   layout: RawStorageLayout | null,
+  options?: ResolveOptions,
 ): SemanticResolution[] {
   const index = buildStaticIndex(layout);
   const lastValueBySlot = new Map<string, string>();
+  const resolvable = options?.resolvableSteps ?? null;
+  // Only outer-frame keccaks may ground derivations: a child frame's hashes
+  // must never name this contract's slots.
+  const groundable: TraceObservations =
+    resolvable === null
+      ? observations
+      : {
+          keccak: observations.keccak.filter((k) => resolvable.has(k.stepIndex)),
+          storage: observations.storage,
+        };
   return observations.storage.map((access) => {
-    let resolution =
-      resolveDirectSlot(access, index) ??
-      resolveReferenceBaseSlot(access, index) ??
-      resolveDerivedSlot(access, index, observations) ??
-      resolveInferred(access, observations) ??
-      unresolved(access);
+    let resolution: SemanticResolution;
+    if (resolvable !== null && !resolvable.has(access.stepIndex)) {
+      resolution = nestedFrameUnresolved(access);
+    } else if (access.kind === 'tload' || access.kind === 'tstore') {
+      resolution = transientUnresolved(access);
+    } else {
+      resolution =
+        resolveDirectSlot(access, index) ??
+        resolveReferenceBaseSlot(access, index) ??
+        resolveDerivedSlot(access, index, groundable) ??
+        resolveInferred(access, groundable) ??
+        unresolved(access);
+    }
     resolution = annotateStringForms(
       resolution,
       access,
@@ -191,23 +244,27 @@ function annotateStringForms(
   const isString = type.label?.startsWith('string') === true;
   const form = decodeStringSlot(access.valueHex, isString);
   const display =
-    form.form === 'short'
-      ? `${form.text !== null ? JSON.stringify(form.text) + ' ' : ''}(short form, ${form.byteLength} bytes in-slot)`
-      : `length ${form.byteLength} (long form; data at keccak(slot))`;
+    form.form === 'invalid'
+      ? `non-canonical string encoding (0x${access.valueHex}) — possibly assembly-written`
+      : form.form === 'short'
+        ? `${form.text !== null ? JSON.stringify(form.text) + ' ' : ''}(short form, ${form.byteLength} bytes in-slot)`
+        : `length ${form.byteLength} (long form; data at keccak(slot))`;
   const reasoning = [
     ...resolution.reasoning,
     {
       fact:
-        form.form === 'short'
-          ? `low byte is even → short form: ${form.byteLength} bytes stored in the slot itself`
-          : `low byte is odd → long form: 2·len+1 marker; data lives at keccak(base slot)`,
+        form.form === 'invalid'
+          ? 'the slot value is not a canonical Solidity string encoding; no form or migration claim is made'
+          : form.form === 'short'
+            ? `low byte is even → short form: ${form.byteLength} bytes stored in the slot itself`
+            : `low byte is odd → long form: 2·len+1 marker; data lives at keccak(base slot)`,
       depth: 1,
     },
   ];
   let migration: SemanticResolution['migration'] = null;
-  if (access.kind === 'sstore' && previousValueHex !== null) {
+  if (access.kind === 'sstore' && previousValueHex !== null && form.form !== 'invalid') {
     const previous = decodeStringSlot(previousValueHex, isString);
-    if (previous.form !== form.form) {
+    if (previous.form !== 'invalid' && previous.form !== form.form) {
       migration = form.form === 'long' ? 'to-long' : 'to-short';
       reasoning.push({
         fact: `this write migrates the value ${

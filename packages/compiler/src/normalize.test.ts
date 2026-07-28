@@ -146,16 +146,25 @@ describe('normalize diagnostics ordering', () => {
           sourceLocation: { file: 'Main.sol', start: 10, end: 12 },
         },
         { severity: 'info', errorCode: undefined, message: 'no location' },
+        {
+          severity: 'warning',
+          errorCode: '1878',
+          message: 'whole-file (SPDX) warning',
+          sourceLocation: { file: 'Main.sol', start: -1, end: -1 },
+        },
       ],
       contracts: { 'Main.sol': {} },
     };
     const result = await normalize('job-1', 'contract A {}', output);
     expect(result.diagnostics.map((d) => d.message)).toEqual([
+      'whole-file (SPDX) warning',
       'no location',
       'same-start error',
       'same-start warning',
       'later',
     ]);
+    // start -1 has no usable range and must normalize to a null location.
+    expect(result.diagnostics[0]?.location).toBeNull();
   });
 });
 

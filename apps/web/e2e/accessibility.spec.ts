@@ -81,5 +81,5 @@ test('forced-colors mode still renders the core controls', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Compile' })).toBeVisible();
-  await expect(page.locator('#source')).toBeVisible();
+  await expect(page.locator('.cm-content')).toBeVisible();
 });

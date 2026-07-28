@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { EXECUTION_ENVIRONMENT } from '@slotscope/domain';
+import { EXECUTION_ENVIRONMENT, type CompilationResult } from '@slotscope/domain';
 import {
   CompileError,
+  NormalizationError,
   createCompilerClient,
+  normalize,
   type CompilerClient,
   type CompilerStatus,
-  type SolcOutput,
 } from '@slotscope/compiler';
 import CompilerWorker from '@slotscope/compiler/worker?worker';
 import fixtureSource from '@slotscope/fixtures/contracts/PackedInheritance.sol?raw';
 import { useEffectiveMotion } from '../accessibility/useEffectiveMotion';
+import { AssemblyPane } from '../assembly/AssemblyPane';
+import { SourceEditor } from '../editor/SourceEditor';
+import { resolveSelection } from './selectArtifact';
 
 const STATUS_TEXT: Record<CompilerStatus, string> = {
   uninitialized: 'Starting compiler…',
@@ -20,34 +24,15 @@ const STATUS_TEXT: Record<CompilerStatus, string> = {
   failed: 'Compiler failed',
 };
 
-interface ArtifactSummary {
-  fullyQualifiedName: string;
-  deployable: boolean;
-  deployedByteLength: number;
-}
-
-function summarizeArtifacts(output: SolcOutput): ArtifactSummary[] {
-  const summaries: ArtifactSummary[] = [];
-  for (const [filePath, contracts] of Object.entries(output.contracts ?? {})) {
-    for (const [contractName, artifact] of Object.entries(contracts)) {
-      const objectHex = artifact.evm?.deployedBytecode?.object ?? '';
-      summaries.push({
-        fullyQualifiedName: `${filePath}:${contractName}`,
-        deployable: objectHex.length > 0,
-        deployedByteLength: objectHex.length / 2,
-      });
-    }
-  }
-  return summaries;
-}
-
 export function App() {
   const { effective, overrideReduce, setOverrideReduce } = useEffectiveMotion();
   const clientRef = useRef<CompilerClient | null>(null);
+  const jobCounterRef = useRef(0);
   const [status, setStatus] = useState<CompilerStatus>('starting');
   const [longVersion, setLongVersion] = useState<string | null>(null);
   const [source, setSource] = useState<string>(fixtureSource);
-  const [output, setOutput] = useState<SolcOutput | null>(null);
+  const [result, setResult] = useState<CompilationResult | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [generations, setGenerations] = useState(0);
 
@@ -59,9 +44,7 @@ export function App() {
       setGenerations(client.workersCreated);
       if (client.longVersion !== null) setLongVersion(client.longVersion);
     });
-    client.start().catch((error: unknown) => {
-      setErrorText(String(error));
-    });
+    client.start().catch((error: unknown) => setErrorText(String(error)));
     return () => {
       unsubscribe();
       client.dispose();
@@ -72,17 +55,26 @@ export function App() {
   async function handleCompile() {
     const client = clientRef.current;
     if (client === null) return;
-    setOutput(null);
+    // An accepted compile atomically invalidates the previous explanation:
+    // stale panes are cleared before any new output can render.
+    setResult(null);
     setErrorText(null);
     try {
-      const result = await client.compile(source);
-      setOutput(result);
+      jobCounterRef.current += 1;
+      const raw = await client.compile(source);
+      const normalized = await normalize(`job-${jobCounterRef.current}`, source, raw);
+      setResult(normalized);
+      setSelectedId(resolveSelection(normalized, selectedId)?.id ?? null);
     } catch (error) {
       if (
         error instanceof CompileError &&
         (error.code === 'superseded' || error.code === 'cancelled')
       ) {
-        return; // cancellation/supersession owns the UI state
+        return;
+      }
+      if (error instanceof NormalizationError) {
+        setErrorText(`Compiler output failed normalization — ${error.message}`);
+        return;
       }
       setErrorText(String(error));
     }
@@ -99,8 +91,10 @@ export function App() {
     clientRef.current?.retry().catch((error: unknown) => setErrorText(String(error)));
   }
 
-  const diagnostics = output?.errors ?? [];
-  const artifacts = output === null ? [] : summarizeArtifacts(output);
+  const selected =
+    result === null
+      ? null
+      : (result.artifacts.find((artifact) => artifact.id === selectedId) ?? null);
 
   return (
     <main>
@@ -120,14 +114,12 @@ export function App() {
       </label>
 
       <section aria-label="Source">
-        <label htmlFor="source">Main.sol</label>
-        <textarea
-          id="source"
+        <h2 id="source-heading">Main.sol</h2>
+        <SourceEditor
           value={source}
-          onChange={(event) => setSource(event.target.value)}
-          rows={16}
-          cols={100}
-          spellCheck={false}
+          onChange={setSource}
+          diagnostics={result?.diagnostics ?? []}
+          diagnosticsSource={result?.source.utf8 ?? null}
         />
         <div>
           <button type="button" onClick={handleCompile} disabled={status !== 'ready'}>
@@ -152,39 +144,53 @@ export function App() {
 
       {errorText !== null && <p role="alert">{errorText}</p>}
 
-      {output !== null && (
+      {result !== null && (
         <>
           <section aria-label="Diagnostics">
             <h2>Diagnostics</h2>
-            {diagnostics.length === 0 ? (
+            {result.diagnostics.length === 0 ? (
               <p>No diagnostics.</p>
             ) : (
               <ol>
-                {diagnostics.map((diagnostic, index) => (
+                {result.diagnostics.map((diagnostic, index) => (
                   <li key={index}>
-                    {diagnostic.severity} {diagnostic.errorCode ?? ''}: {diagnostic.message}
+                    {diagnostic.severity} {diagnostic.code ?? ''}: {diagnostic.message}
+                    {diagnostic.location !== null &&
+                      ` (bytes ${diagnostic.location.byteStart}–${
+                        diagnostic.location.byteStart + diagnostic.location.byteLength
+                      })`}
                   </li>
                 ))}
               </ol>
             )}
           </section>
+
           <section aria-label="Contracts">
             <h2>Contracts</h2>
-            {artifacts.length === 0 ? (
+            {result.artifacts.length === 0 ? (
               <p>No contract artifacts.</p>
             ) : (
-              <ul>
-                {artifacts.map((artifact) => (
-                  <li key={artifact.fullyQualifiedName}>
-                    {artifact.fullyQualifiedName} —{' '}
-                    {artifact.deployable
-                      ? `${artifact.deployedByteLength} deployed bytes`
-                      : 'not deployable'}
-                  </li>
-                ))}
-              </ul>
+              <label>
+                Contract{' '}
+                <select
+                  value={selectedId ?? ''}
+                  onChange={(event) => setSelectedId(event.target.value || null)}
+                >
+                  {result.artifacts.map((artifact) => (
+                    <option key={artifact.id} value={artifact.id}>
+                      {artifact.fullyQualifiedName}
+                      {artifact.deployable ? '' : ' (not deployable)'}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
           </section>
+
+          <AssemblyPane
+            artifact={selected}
+            unavailableReason="No deployable contract artifact exists for this compilation; assembly is unavailable."
+          />
         </>
       )}
     </main>

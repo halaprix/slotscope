@@ -32,7 +32,7 @@ test('cancel during a long compile recovers to ready and compiles again', async 
   const status = page.locator('[role="status"]');
   await expect(status).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
 
-  await page.locator('#source').fill(stressSource(120));
+  await page.locator('.cm-content').fill(stressSource(120));
   await page.getByRole('button', { name: 'Compile' }).click();
   await expect(status).toHaveAttribute('data-status', 'compiling');
 
@@ -44,7 +44,7 @@ test('cancel during a long compile recovers to ready and compiles again', async 
   await expect(status).toContainText('0.8.36+commit.8a079791.Emscripten.clang');
 
   // The compiler subsystem is reusable: the public fixture compiles after.
-  await page.locator('#source').fill(fixtureSource);
+  await page.locator('.cm-content').fill(fixtureSource);
   await page.getByRole('button', { name: 'Compile' }).click();
   await expect(page.getByRole('region', { name: 'Contracts' })).toContainText(
     'Main.sol:PackedInheritance',

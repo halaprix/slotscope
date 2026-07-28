@@ -55,13 +55,16 @@ function normalizeDiagnostics(output: SolcOutput): CompilerDiagnostic[] {
     severity: raw.severity,
     code: raw.errorCode ?? null,
     message: raw.message,
-    location: raw.sourceLocation
-      ? {
-          file: raw.sourceLocation.file,
-          byteStart: raw.sourceLocation.start,
-          byteLength: Math.max(0, raw.sourceLocation.end - raw.sourceLocation.start),
-        }
-      : null,
+    // solc reports whole-file diagnostics (e.g. missing SPDX) with start -1;
+    // those have no usable range and normalize to a null location.
+    location:
+      raw.sourceLocation && raw.sourceLocation.start >= 0
+        ? {
+            file: raw.sourceLocation.file,
+            byteStart: raw.sourceLocation.start,
+            byteLength: Math.max(0, raw.sourceLocation.end - raw.sourceLocation.start),
+          }
+        : null,
   }));
   diagnostics.sort((a, b) => {
     const aStart = a.location?.byteStart ?? -1;

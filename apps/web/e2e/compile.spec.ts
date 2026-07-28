@@ -66,7 +66,7 @@ test('invalid source returns solc diagnostics and no artifacts', async ({ page }
   const status = page.locator('[role="status"]');
   await expect(status).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
 
-  await page.locator('#source').fill(invalidSource);
+  await page.locator('.cm-content').fill(invalidSource);
   await page.getByRole('button', { name: 'Compile' }).click();
 
   const diagnostics = page.getByRole('region', { name: 'Diagnostics' });

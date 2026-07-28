@@ -17,6 +17,9 @@
       "path": "packages/session/tsconfig.json"
     },
     {
+      "path": "packages/semantics/tsconfig.json"
+    },
+    {
       "path": "packages/executor/tsconfig.json"
     },
     {

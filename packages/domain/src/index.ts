@@ -36,4 +36,10 @@ export type {
   StaticStorageLayoutModel,
   StorageValueCell,
 } from './static-layout.ts';
+export type {
+  ReasoningNode,
+  ResolutionStatus,
+  ResolvedValue,
+  SemanticResolution,
+} from './semantics.ts';
 export { Utf8IndexMap } from './text-index.ts';

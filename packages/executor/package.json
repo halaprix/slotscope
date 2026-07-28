@@ -19,7 +19,8 @@
     "@ethereumjs/statemanager": "10.1.2",
     "@ethereumjs/util": "10.1.2",
     "@noble/hashes": "2.2.0",
-    "@slotscope/domain": "workspace:*"
+    "@slotscope/domain": "workspace:*",
+    "@slotscope/lifecycle": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.13.3",

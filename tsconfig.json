@@ -2,6 +2,9 @@
   "files": [],
   "references": [
     {
+      "path": "packages/lifecycle/tsconfig.json"
+    },
+    {
       "path": "packages/domain/tsconfig.json"
     },
     {

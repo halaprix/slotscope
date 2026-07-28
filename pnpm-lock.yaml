@@ -141,6 +141,9 @@ importers:
       '@slotscope/domain':
         specifier: workspace:*
         version: link:../domain
+      '@slotscope/lifecycle':
+        specifier: workspace:*
+        version: link:../lifecycle
       solc:
         specifier: 0.8.36
         version: 0.8.36(debug@4.4.3(supports-color@7.2.0))
@@ -187,6 +190,9 @@ importers:
       '@slotscope/domain':
         specifier: workspace:*
         version: link:../domain
+      '@slotscope/lifecycle':
+        specifier: workspace:*
+        version: link:../lifecycle
     devDependencies:
       '@types/node':
         specifier: 24.13.3
@@ -232,6 +238,15 @@ importers:
       '@types/node':
         specifier: 24.13.3
         version: 24.13.3
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 4.1.10
+        version: 4.1.10(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(vite@8.1.5(@types/node@24.13.3))
+
+  packages/lifecycle:
+    devDependencies:
       typescript:
         specifier: 6.0.3
         version: 6.0.3

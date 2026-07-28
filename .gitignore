@@ -18,3 +18,4 @@ test-results/
 .forge-out/
 .forge-cache/
 benchmark-results/
+.vercel

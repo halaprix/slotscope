@@ -2,9 +2,23 @@ import { useEffect, useRef } from 'react';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { lintGutter, lintKeymap, setDiagnostics, type Diagnostic } from '@codemirror/lint';
 import { searchKeymap } from '@codemirror/search';
-import { EditorState } from '@codemirror/state';
-import { EditorView, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view';
+import { EditorState, StateEffect, StateField } from '@codemirror/state';
+import {
+  Decoration,
+  EditorView,
+  highlightActiveLine,
+  keymap,
+  lineNumbers,
+  type DecorationSet,
+} from '@codemirror/view';
 import { Utf8IndexMap, type CompilerDiagnostic } from '@slotscope/domain';
+
+/** A source range to emphasize, in UTF-8 byte offsets of the compiled source. */
+export interface SourceHighlight {
+  byteStart: number;
+  byteLength: number;
+  kind: 'hover' | 'pin';
+}
 
 export interface SourceEditorProps {
   value: string;
@@ -16,7 +30,36 @@ export interface SourceEditorProps {
    */
   diagnostics: readonly CompilerDiagnostic[];
   diagnosticsSource: string | null;
+  /** Relation highlights; same doc-must-match rule as diagnostics. */
+  highlights: readonly SourceHighlight[];
+  /** Cursor moved: UTF-8 byte offset in the compiled source, or null. */
+  onCursorByteOffset?: (byteOffset: number | null) => void;
 }
+
+const setHighlights = StateEffect.define<readonly { from: number; to: number; kind: string }[]>();
+
+const highlightField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(value, tr) {
+    let next = value.map(tr.changes);
+    for (const effect of tr.effects) {
+      if (effect.is(setHighlights)) {
+        next = Decoration.set(
+          effect.value
+            .filter((h) => h.to > h.from)
+            .map((h) =>
+              Decoration.mark({
+                class: h.kind === 'pin' ? 'ss-relation-pin' : 'ss-relation-hover',
+              }).range(h.from, h.to),
+            ),
+          true,
+        );
+      }
+    }
+    return next;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
 
 function toCmDiagnostics(diagnostics: readonly CompilerDiagnostic[], source: string): Diagnostic[] {
   const map = new Utf8IndexMap(source);
@@ -47,11 +90,17 @@ export function SourceEditor({
   onChange,
   diagnostics,
   diagnosticsSource,
+  highlights,
+  onCursorByteOffset,
 }: SourceEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onCursorRef = useRef(onCursorByteOffset);
+  onCursorRef.current = onCursorByteOffset;
+  const diagnosticsSourceRef = useRef(diagnosticsSource);
+  diagnosticsSourceRef.current = diagnosticsSource;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -64,9 +113,20 @@ export function SourceEditor({
           highlightActiveLine(),
           history(),
           lintGutter(),
+          highlightField,
           keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, ...lintKeymap]),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) onChangeRef.current(update.state.doc.toString());
+            if (update.selectionSet || update.docChanged) {
+              const doc = update.state.doc.toString();
+              const compiled = diagnosticsSourceRef.current;
+              if (compiled !== null && compiled === doc) {
+                const head = update.state.selection.main.head;
+                onCursorRef.current?.(new Utf8IndexMap(doc).toByteOffset(head));
+              } else {
+                onCursorRef.current?.(null);
+              }
+            }
           }),
           EditorView.contentAttributes.of({ 'aria-label': 'Main.sol source' }),
         ],
@@ -98,6 +158,27 @@ export function SourceEditor({
     const active = diagnosticsSource !== null && diagnosticsSource === current;
     view.dispatch(setDiagnostics(view.state, active ? toCmDiagnostics(diagnostics, current) : []));
   }, [diagnostics, diagnosticsSource, value]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (view === null) return;
+    const current = view.state.doc.toString();
+    const active = diagnosticsSource !== null && diagnosticsSource === current;
+    if (!active) {
+      view.dispatch({ effects: setHighlights.of([]) });
+      return;
+    }
+    const map = new Utf8IndexMap(current);
+    const ranges = highlights
+      .filter((h) => h.byteStart + h.byteLength <= map.byteLength)
+      .map((h) => ({
+        from: map.toCodeUnit(h.byteStart),
+        to: map.toCodeUnit(h.byteStart + h.byteLength),
+        kind: h.kind,
+      }))
+      .sort((a, b) => a.from - b.from || a.to - b.to);
+    view.dispatch({ effects: setHighlights.of(ranges) });
+  }, [highlights, diagnosticsSource, value]);
 
   return <div ref={containerRef} data-testid="source-editor" />;
 }

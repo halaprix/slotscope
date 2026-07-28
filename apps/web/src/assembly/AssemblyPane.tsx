@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { ContractArtifact } from '@slotscope/domain';
 import { INSTRUCTION_DISPLAY_LIMIT } from './limits';
 
@@ -5,6 +6,11 @@ export interface AssemblyPaneProps {
   artifact: ContractArtifact | null;
   /** Shown when there is no artifact to display. */
   unavailableReason: string;
+  /** Instruction indexes related to the current source cursor/hover. */
+  relatedIndexes: ReadonlySet<number>;
+  pinnedIndex: number | null;
+  onHoverInstruction: (index: number | null) => void;
+  onTogglePin: (index: number) => void;
 }
 
 function formatPc(pc: number): string {
@@ -13,11 +19,20 @@ function formatPc(pc: number): string {
 
 /**
  * Semantic instruction list for the selected deployable artifact. Rows are
- * real buttons (keyboard-first); relation synchronization lands in T07.
- * Abstract/non-deployable artifacts render an explicit unavailable state,
- * never an empty successful listing.
+ * real buttons: Tab reaches them, ArrowUp/ArrowDown move between them (focus
+ * is equivalent to hover), Enter/Space pins, Escape clears (handled by the
+ * app). Compiler-generated rows state "No Solidity source range" honestly.
  */
-export function AssemblyPane({ artifact, unavailableReason }: AssemblyPaneProps) {
+export function AssemblyPane({
+  artifact,
+  unavailableReason,
+  relatedIndexes,
+  pinnedIndex,
+  onHoverInstruction,
+  onTogglePin,
+}: AssemblyPaneProps) {
+  const listRef = useRef<HTMLOListElement | null>(null);
+
   if (artifact === null || !artifact.deployable) {
     return (
       <section aria-label="Assembly">
@@ -34,6 +49,13 @@ export function AssemblyPane({ artifact, unavailableReason }: AssemblyPaneProps)
   const shown = artifact.instructions.slice(0, INSTRUCTION_DISPLAY_LIMIT);
   const truncated = artifact.instructions.length - shown.length;
 
+  function moveFocus(from: number, delta: number) {
+    const target = listRef.current?.querySelector<HTMLButtonElement>(
+      `[data-instruction-index="${from + delta}"]`,
+    );
+    target?.focus();
+  }
+
   return (
     <section aria-label="Assembly">
       <h2>Assembly</h2>
@@ -46,26 +68,44 @@ export function AssemblyPane({ artifact, unavailableReason }: AssemblyPaneProps)
           displayed.
         </p>
       )}
-      <ol data-testid="assembly-list">
+      <ol data-testid="assembly-list" ref={listRef} onMouseLeave={() => onHoverInstruction(null)}>
         {shown.map((instruction) => {
           const relation = artifact.relations[instruction.index];
           const mappingText = relation?.mapped
             ? `source bytes ${relation.byteStart}–${relation.byteStart + relation.byteLength}`
             : 'No Solidity source range';
+          const isPinned = pinnedIndex === instruction.index;
+          const isRelated = relatedIndexes.has(instruction.index);
           return (
             <li key={instruction.index}>
               <button
                 type="button"
+                className={`ss-emphasis${isRelated ? ' is-related' : ''}${isPinned ? ' is-pinned' : ''}`}
                 data-instruction-index={instruction.index}
+                aria-pressed={isPinned}
+                onMouseEnter={() => onHoverInstruction(instruction.index)}
+                onFocus={() => onHoverInstruction(instruction.index)}
+                onBlur={() => onHoverInstruction(null)}
+                onClick={() => onTogglePin(instruction.index)}
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    moveFocus(instruction.index, 1);
+                  } else if (event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    moveFocus(instruction.index, -1);
+                  }
+                }}
                 aria-label={`PC ${formatPc(instruction.pc)} ${instruction.opcode}${
                   instruction.pushData !== null ? ` 0x${instruction.pushData}` : ''
-                }, ${mappingText}`}
+                }, ${mappingText}${isPinned ? ', pinned' : ''}`}
               >
                 <code>
                   {formatPc(instruction.pc)} {instruction.opcode}
                   {instruction.pushData !== null ? ` 0x${instruction.pushData}` : ''}
                 </code>{' '}
                 <small>{mappingText}</small>
+                {isPinned && <strong> pinned</strong>}
               </button>
             </li>
           );

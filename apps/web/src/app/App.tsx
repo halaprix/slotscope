@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { EXECUTION_ENVIRONMENT, type CompilationResult } from '@slotscope/domain';
 import {
   CompileError,
@@ -12,8 +12,10 @@ import CompilerWorker from '@slotscope/compiler/worker?worker';
 import fixtureSource from '@slotscope/fixtures/contracts/PackedInheritance.sol?raw';
 import { useEffectiveMotion } from '../accessibility/useEffectiveMotion';
 import { AssemblyPane } from '../assembly/AssemblyPane';
-import { SourceEditor } from '../editor/SourceEditor';
+import { SourceEditor, type SourceHighlight } from '../editor/SourceEditor';
+import { buildRelationIndex, innermostRangeAt } from './relationIndex';
 import { resolveSelection } from './selectArtifact';
+import './app.css';
 
 const STATUS_TEXT: Record<CompilerStatus, string> = {
   uninitialized: 'Starting compiler…',
@@ -35,6 +37,10 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [generations, setGenerations] = useState(0);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [pinnedIndex, setPinnedIndex] = useState<number | null>(null);
+  const [cursorByte, setCursorByte] = useState<number | null>(null);
+  const [announcement, setAnnouncement] = useState('');
 
   useEffect(() => {
     const client = createCompilerClient(() => new CompilerWorker());
@@ -56,15 +62,20 @@ export function App() {
     const client = clientRef.current;
     if (client === null) return;
     // An accepted compile atomically invalidates the previous explanation:
-    // stale panes are cleared before any new output can render.
+    // stale panes, hover state, and pins are cleared before any new output
+    // can render — a pin may never survive onto a model it does not describe.
     setResult(null);
     setErrorText(null);
+    setPinnedIndex(null);
+    setHoverIndex(null);
+    setCursorByte(null);
     try {
       jobCounterRef.current += 1;
       const raw = await client.compile(source);
       const normalized = await normalize(`job-${jobCounterRef.current}`, source, raw);
       setResult(normalized);
       setSelectedId(resolveSelection(normalized, selectedId)?.id ?? null);
+      setAnnouncement('Compilation finished.');
     } catch (error) {
       if (
         error instanceof CompileError &&
@@ -96,6 +107,82 @@ export function App() {
       ? null
       : (result.artifacts.find((artifact) => artifact.id === selectedId) ?? null);
 
+  const relationIndex = useMemo(
+    () => (selected !== null && selected.deployable ? buildRelationIndex(selected) : null),
+    [selected],
+  );
+
+  // Escape clears the pin from anywhere.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && pinnedIndex !== null) {
+        setPinnedIndex(null);
+        setAnnouncement('Pin cleared.');
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pinnedIndex]);
+
+  function togglePin(index: number) {
+    if (relationIndex === null || selected === null) return;
+    if (pinnedIndex === index) {
+      setPinnedIndex(null);
+      setAnnouncement('Pin cleared.');
+      return;
+    }
+    setPinnedIndex(index);
+    const range = relationIndex.byInstruction.get(index);
+    const instruction = selected.instructions[index];
+    if (range !== undefined && instruction !== undefined) {
+      setAnnouncement(
+        `Pinned ${instruction.opcode} at PC ${instruction.pc}: source bytes ${range.byteStart}–${
+          range.byteStart + range.byteLength
+        }, shared by ${range.instructionIndexes.length} instruction${
+          range.instructionIndexes.length === 1 ? '' : 's'
+        }.`,
+      );
+    } else if (instruction !== undefined) {
+      setAnnouncement(
+        `Pinned ${instruction.opcode} at PC ${instruction.pc}: no Solidity source range.`,
+      );
+    }
+  }
+
+  // Pin takes precedence over hover; both are transient view state and never
+  // mutate the compiled model.
+  const editorHighlights: SourceHighlight[] = [];
+  const relatedIndexes = new Set<number>();
+  if (relationIndex !== null) {
+    if (cursorByte !== null) {
+      const range = innermostRangeAt(relationIndex, cursorByte);
+      if (range !== null) {
+        for (const index of range.instructionIndexes) relatedIndexes.add(index);
+      }
+    }
+    if (hoverIndex !== null) {
+      const range = relationIndex.byInstruction.get(hoverIndex);
+      if (range !== undefined) {
+        editorHighlights.push({
+          byteStart: range.byteStart,
+          byteLength: range.byteLength,
+          kind: 'hover',
+        });
+        for (const index of range.instructionIndexes) relatedIndexes.add(index);
+      }
+    }
+    if (pinnedIndex !== null) {
+      const range = relationIndex.byInstruction.get(pinnedIndex);
+      if (range !== undefined) {
+        editorHighlights.push({
+          byteStart: range.byteStart,
+          byteLength: range.byteLength,
+          kind: 'pin',
+        });
+      }
+    }
+  }
+
   return (
     <main>
       <h1>SlotScope</h1>
@@ -120,6 +207,8 @@ export function App() {
           onChange={setSource}
           diagnostics={result?.diagnostics ?? []}
           diagnosticsSource={result?.source.utf8 ?? null}
+          highlights={editorHighlights}
+          onCursorByteOffset={setCursorByte}
         />
         <div>
           <button type="button" onClick={handleCompile} disabled={status !== 'ready'}>
@@ -174,7 +263,11 @@ export function App() {
                 Contract{' '}
                 <select
                   value={selectedId ?? ''}
-                  onChange={(event) => setSelectedId(event.target.value || null)}
+                  onChange={(event) => {
+                    setSelectedId(event.target.value || null);
+                    setPinnedIndex(null);
+                    setHoverIndex(null);
+                  }}
                 >
                   {result.artifacts.map((artifact) => (
                     <option key={artifact.id} value={artifact.id}>
@@ -190,9 +283,17 @@ export function App() {
           <AssemblyPane
             artifact={selected}
             unavailableReason="No deployable contract artifact exists for this compilation; assembly is unavailable."
+            relatedIndexes={relatedIndexes}
+            pinnedIndex={pinnedIndex}
+            onHoverInstruction={setHoverIndex}
+            onTogglePin={togglePin}
           />
         </>
       )}
+
+      <p aria-live="polite" data-testid="relation-announcement" className="visually-hidden-live">
+        {announcement}
+      </p>
     </main>
   );
 }

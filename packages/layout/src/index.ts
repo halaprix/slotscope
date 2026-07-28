@@ -1,5 +1,9 @@
 /**
  * Exact static storage-layout decoding (solc storageLayout -> slot/cell model).
- * Populated by T08.
  */
-export {};
+export {
+  DEFAULT_LIMITS,
+  LayoutDecodeError,
+  decodeStorageLayout,
+  type DecodeLimits,
+} from './decode.ts';

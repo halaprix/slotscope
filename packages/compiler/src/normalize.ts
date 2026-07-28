@@ -34,6 +34,7 @@ interface AstNode {
   nodeType?: string;
   name?: string;
   src?: string;
+  id?: number;
   nodes?: AstNode[];
 }
 
@@ -48,6 +49,21 @@ function contractPositions(output: SolcOutput): Map<string, number> {
     }
   }
   return positions;
+}
+
+/** AST variable-declaration id → declaring contract name. */
+function declaringContractMap(output: SolcOutput): Record<number, string> {
+  const map: Record<number, string> = {};
+  const ast = output.sources?.[SOURCE_PATH]?.ast as AstNode | undefined;
+  for (const contractNode of ast?.nodes ?? []) {
+    if (contractNode.nodeType !== 'ContractDefinition' || contractNode.name === undefined) continue;
+    for (const member of contractNode.nodes ?? []) {
+      if (member.nodeType === 'VariableDeclaration' && member.id !== undefined) {
+        map[member.id] = contractNode.name;
+      }
+    }
+  }
+  return map;
 }
 
 function normalizeDiagnostics(output: SolcOutput): CompilerDiagnostic[] {
@@ -173,5 +189,6 @@ export async function normalize(
     source: { id: 0, path: SOURCE_PATH, utf8: sourceUtf8, sha256: sourceHash },
     diagnostics,
     artifacts,
+    declaringContracts: declaringContractMap(output),
   });
 }

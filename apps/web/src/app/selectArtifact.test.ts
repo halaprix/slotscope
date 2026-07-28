@@ -27,6 +27,7 @@ function result(artifacts: ContractArtifact[]): CompilationResult {
     source: { id: 0, path: 'Main.sol', utf8: '', sha256: '' },
     diagnostics: [],
     artifacts,
+    declaringContracts: {},
   };
 }
 

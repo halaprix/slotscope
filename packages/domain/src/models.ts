@@ -93,4 +93,10 @@ export interface CompilationResult {
   };
   readonly diagnostics: readonly CompilerDiagnostic[];
   readonly artifacts: readonly ContractArtifact[];
+  /**
+   * AST variable-declaration id → declaring contract name (from the file
+   * AST). solc layout entries name only the layout owner; this map recovers
+   * the declaring base contract for inheritance attribution (T08).
+   */
+  readonly declaringContracts: Readonly<Record<number, string>>;
 }

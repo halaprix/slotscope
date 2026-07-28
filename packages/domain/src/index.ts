@@ -13,4 +13,10 @@ export type {
   RawStorageLayout,
   SourceAssemblyRelation,
 } from './models.ts';
+export type {
+  CollapsedStorageSpan,
+  StaticLayoutItem,
+  StaticStorageLayoutModel,
+  StorageValueCell,
+} from './static-layout.ts';
 export { Utf8IndexMap } from './text-index.ts';

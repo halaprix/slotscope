@@ -23,6 +23,18 @@ bd close <id>         # Complete work
 bd dolt push          # Push beads data to remote
 ```
 
+## BEADS_DIR When Running `bd` Manually
+
+Claude Code's `SessionStart` hook in `.claude/settings.json` already sets
+`BEADS_DIR` before invoking `bd prime`, so the automatic hook always targets
+this project's own `.beads/` store. If this machine also has a global
+`BEADS_DIR` environment variable exported from the shell profile (pointing at
+a different project), any `bd` command you run manually in a terminal outside
+that hook will use the global value instead and may read/write the wrong
+store. If `bd where` ever reports a path outside this repo, run
+`BEADS_DIR="$(pwd)/.beads" bd <command>` explicitly, or unset the shell's
+global `BEADS_DIR` for this session.
+
 ## Non-Interactive Shell Commands
 
 **ALWAYS use non-interactive flags** with file operations to avoid hanging on confirmation prompts.

@@ -5,6 +5,8 @@
  * internal contracts — changes require a schema migration and an ADR.
  */
 
+import type { EncodedTrace } from './trace.ts';
+
 /** One executed EVM step with stable identity. */
 export interface ExecutionStep {
   /** Monotonic, 0-based across the whole run. */
@@ -28,6 +30,15 @@ export interface ExecutionResult {
   /** Revert/exception description when success is false. */
   readonly errorMessage: string | null;
   readonly steps: readonly ExecutionStep[];
+  /** Keyframe/delta trace; present when captureTrace was requested. */
+  readonly trace: EncodedTrace | null;
+}
+
+export interface ExecutionOptions {
+  /** Capture full machine state (keyframes + deltas) for replay-to-cursor. */
+  readonly captureTrace?: boolean;
+  /** Keyframe cadence override (default 512; 1 = every step a keyframe). */
+  readonly keyframeInterval?: number;
 }
 
 export interface DeployRequest {
@@ -43,6 +54,6 @@ export interface CallRequest {
 }
 
 export interface ExecutorAdapter {
-  deploy(request: DeployRequest): Promise<ExecutionResult>;
-  call(request: CallRequest): Promise<ExecutionResult>;
+  deploy(request: DeployRequest, options?: ExecutionOptions): Promise<ExecutionResult>;
+  call(request: CallRequest, options?: ExecutionOptions): Promise<ExecutionResult>;
 }

@@ -7,3 +7,9 @@ export {
   EthereumJsExecutor,
   createCancunExecutor,
 } from './ethereumjs-adapter.ts';
+export {
+  DEFAULT_KEYFRAME_INTERVAL,
+  encodeTrace,
+  replayToCursor,
+  type CapturedStep,
+} from './trace.ts';

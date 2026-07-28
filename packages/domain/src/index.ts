@@ -8,11 +8,13 @@ export { canonicalJson } from './canonical.ts';
 export type {
   CallRequest,
   DeployRequest,
+  ExecutionOptions,
   ExecutionResult,
   ExecutionStep,
   ExecutorAdapter,
 } from './executor.ts';
 export { deepFreeze } from './freeze.ts';
+export type { EncodedTrace, TraceKeyframe, TraceMachineState, TraceStepDelta } from './trace.ts';
 export type {
   AssemblyInstruction,
   CompilationResult,

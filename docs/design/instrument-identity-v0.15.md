@@ -20,20 +20,20 @@ highlights, the status dot, the brand trace line.
 
 ### Color (dark-only, `color-scheme: dark`; contrast on `pane` #1E1C19)
 
-| Token       | Hex                             | Role                                   | Contrast   |
-| ----------- | ------------------------------- | -------------------------------------- | ---------- |
-| `chassis`   | `#1B1917`                       | page ground                            | —          |
-| `pane`      | `#1E1C19`                       | panels                                 | —          |
-| `rail-bg`   | `#1C1A18`                       | address rails, ruler header            | —          |
-| `ink`       | `#E6E0D6`                       | data text                              | 13.9:1     |
-| `label`     | `#B7AE9F`                       | UI labels                              | 8.2:1      |
-| `dim`       | `#8B8274`                       | rail numbers, captions                 | 4.9:1      |
-| `faint`     | `#5E564B`                       | inactive rail digits (large/mono only) | decorative |
-| `amber`     | `#F0A93C`                       | phosphor: measured values only         | 9.1:1      |
-| `pin`       | `#8ECFD2`                       | pinned state, nothing else             | 10.4:1     |
-| `focus`     | `#9D8CFF`                       | 3px keyboard focus ring (third hue)    | 6.8:1      |
-| `error`     | `#EB6A5E` / `warning` `#E3C793` | diagnostics                            | AA on pane |
-| line/border | `#2B2723`–`#35302A`             | hairlines                              | —          |
+| Token       | Hex                             | Role                                   | Contrast          |
+| ----------- | ------------------------------- | -------------------------------------- | ----------------- |
+| `chassis`   | `#1B1917`                       | page ground                            | —                 |
+| `pane`      | `#1E1C19`                       | panels                                 | —                 |
+| `rail-bg`   | `#1C1A18`                       | address rails, ruler header            | —                 |
+| `ink`       | `#E6E0D6`                       | data text                              | 13.9:1            |
+| `label`     | `#B7AE9F`                       | UI labels                              | 8.2:1             |
+| `dim`       | `#8B8274`                       | rail numbers, captions                 | 4.99:1 (measured) |
+| `faint`     | `#5E564B`                       | inactive rail digits (large/mono only) | decorative        |
+| `amber`     | `#F0A93C`                       | phosphor: measured values only         | 9.1:1             |
+| `pin`       | `#8ECFD2`                       | pinned state, nothing else             | 10.4:1            |
+| `focus`     | `#9D8CFF`                       | 3px keyboard focus ring (third hue)    | 6.8:1             |
+| `error`     | `#EB6A5E` / `warning` `#E3C793` | diagnostics                            | AA on pane        |
+| line/border | `#2B2723`–`#35302A`             | hairlines                              | —                 |
 
 Inheritance owners (rotating, always paired with a 3-letter text chip):
 rose `#EB93A6` / green `#A8C47C` / blue `#93A9E6`, borders `#7A4D58` /

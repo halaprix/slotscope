@@ -25,6 +25,7 @@ function artifact(relations: SourceAssemblyRelation[]): ContractArtifact {
     fullyQualifiedName: 'Main.sol:A',
     contractName: 'A',
     deployable: true,
+    deployedByteLength: 0,
     instructions: relations.map((r) => ({
       index: r.instructionIndex,
       pc: r.instructionIndex,

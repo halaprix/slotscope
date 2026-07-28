@@ -76,6 +76,8 @@ export interface ContractArtifact {
   readonly fullyQualifiedName: `Main.sol:${string}`;
   readonly contractName: string;
   readonly deployable: boolean;
+  /** Size of the full deployed bytecode object in bytes (incl. metadata). */
+  readonly deployedByteLength: number;
   readonly instructions: readonly AssemblyInstruction[];
   readonly relations: readonly SourceAssemblyRelation[];
   readonly storageLayout: RawStorageLayout | null;

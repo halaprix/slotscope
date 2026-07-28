@@ -169,6 +169,8 @@ export async function normalize(
       fullyQualifiedName,
       contractName,
       deployable,
+      deployedByteLength:
+        (objectHex.startsWith('0x') ? objectHex.length - 2 : objectHex.length) / 2,
       instructions,
       relations,
       storageLayout: (raw.storageLayout as RawStorageLayout | undefined) ?? null,

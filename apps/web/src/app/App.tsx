@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { EXECUTION_ENVIRONMENT, type CompilationResult } from '@slotscope/domain';
+import { type CompilationResult } from '@slotscope/domain';
 import {
   CompileError,
   NormalizationError,
@@ -21,18 +21,10 @@ import { useEffectiveMotion } from '../accessibility/useEffectiveMotion';
 import { AssemblyPane } from '../assembly/AssemblyPane';
 import { SourceEditor, type SourceHighlight } from '../editor/SourceEditor';
 import { StorageGrid } from '../storage/StorageGrid';
+import { InstrumentHeader } from './InstrumentHeader';
 import { buildRelationIndex, innermostRangeAt } from './relationIndex';
 import { resolveSelection } from './selectArtifact';
 import './app.css';
-
-const STATUS_TEXT: Record<CompilerStatus, string> = {
-  uninitialized: 'Starting compiler…',
-  starting: 'Starting compiler…',
-  ready: 'Ready',
-  compiling: 'Compiling…',
-  replacing: 'Cancelling — verifying replacement worker…',
-  failed: 'Compiler failed',
-};
 
 /** Reads `#s=` from the URL once; a bad payload is recoverable, never fatal. */
 function readSessionFromUrl(): { session: SessionV1 | null; error: string | null } {
@@ -77,6 +69,7 @@ export function App() {
   const [pinnedIndex, setPinnedIndex] = useState<number | null>(null);
   const [cursorByte, setCursorByte] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  const [solveTimeMs, setSolveTimeMs] = useState<number | null>(null);
 
   useEffect(() => {
     const client = createCompilerClient(() => new CompilerWorker());
@@ -119,6 +112,8 @@ export function App() {
       performance.clearMarks(name);
     }
     performance.mark('ss:compile-accepted');
+    const acceptedAt = performance.now();
+    setSolveTimeMs(null);
     try {
       jobCounterRef.current += 1;
       const raw = await client.compile(source);
@@ -127,7 +122,10 @@ export function App() {
       performance.mark('ss:normalize-done');
       setResult(normalized);
       requestAnimationFrame(() => {
-        requestAnimationFrame(() => performance.mark('ss:result-painted'));
+        requestAnimationFrame(() => {
+          performance.mark('ss:result-painted');
+          setSolveTimeMs(performance.now() - acceptedAt);
+        });
       });
       // A restored session's selection/pin apply only if their IDs still
       // resolve against the freshly compiled artifacts.
@@ -285,58 +283,61 @@ export function App() {
   }
 
   return (
-    <main>
-      <h1>SlotScope</h1>
-      <p>
-        solc {EXECUTION_ENVIRONMENT.solcLongVersion} · {EXECUTION_ENVIRONMENT.evmVersion} ·
-        optimizer off · via-IR off · one file (Main.sol)
-      </p>
-
-      <label data-effective-motion={effective}>
-        <input
-          type="checkbox"
-          checked={overrideReduce}
-          onChange={(event) => setOverrideReduce(event.target.checked)}
-        />{' '}
-        Reduce motion
-      </label>
-
-      <section aria-label="Source">
-        <h2 id="source-heading">Main.sol</h2>
-        <SourceEditor
-          value={source}
-          onChange={setSource}
-          diagnostics={result?.diagnostics ?? []}
-          diagnosticsSource={result?.source.utf8 ?? null}
-          highlights={editorHighlights}
-          onCursorByteOffset={setCursorByte}
-        />
-        <div>
-          <button type="button" onClick={handleCompile} disabled={status !== 'ready'}>
-            Compile
-          </button>
-          {status === 'compiling' && (
-            <button type="button" onClick={handleCancel}>
-              Cancel
-            </button>
-          )}
-          {status === 'failed' && (
-            <button type="button" onClick={handleRetry}>
-              Retry
-            </button>
-          )}
-          <p role="status" data-status={status} data-generations={generations}>
-            {STATUS_TEXT[status]}
-            {longVersion !== null ? ` — worker solc ${longVersion}` : ''}
-          </p>
-        </div>
-      </section>
+    <main data-effective-motion={effective}>
+      <InstrumentHeader
+        status={status}
+        hasResult={result !== null}
+        longVersion={longVersion}
+        generations={generations}
+        deployedBytes={
+          selected !== null && selected.deployable ? selected.deployedByteLength : null
+        }
+        solveTimeMs={solveTimeMs}
+        overrideReduce={overrideReduce}
+        onOverrideReduce={setOverrideReduce}
+        onCompile={() => void handleCompile()}
+        onCancel={handleCancel}
+        onRetry={handleRetry}
+      />
 
       {errorText !== null && <p role="alert">{errorText}</p>}
 
+      <div className="ss-workbench">
+        <section aria-label="Source" className="ss-pane" data-pane="source">
+          <div className="ss-pane-head">
+            <span className="ss-pane-title">Source</span>
+            <span className="ss-pane-meta">
+              MAIN.SOL{result !== null ? ` · ${result.artifacts.length} UNITS` : ''}
+            </span>
+          </div>
+          <SourceEditor
+            value={source}
+            onChange={setSource}
+            diagnostics={result?.diagnostics ?? []}
+            diagnosticsSource={result?.source.utf8 ?? null}
+            highlights={editorHighlights}
+            onCursorByteOffset={setCursorByte}
+          />
+        </section>
+
+        {result !== null && (
+          <>
+            <AssemblyPane
+              artifact={selected}
+              unavailableReason="No deployable contract artifact exists for this compilation; assembly is unavailable."
+              relatedIndexes={relatedIndexes}
+              pinnedIndex={pinnedIndex}
+              onHoverInstruction={setHoverIndex}
+              onTogglePin={togglePin}
+            />
+            <StorageGrid artifact={selected} declaringContracts={result.declaringContracts} />
+          </>
+        )}
+      </div>
+
       {result !== null && (
-        <>
-          <section aria-label="Diagnostics">
+        <div className="ss-lower">
+          <section aria-label="Diagnostics" className="ss-pane">
             <h2>Diagnostics</h2>
             {result.diagnostics.length === 0 ? (
               <p>No diagnostics.</p>
@@ -355,7 +356,7 @@ export function App() {
             )}
           </section>
 
-          <section aria-label="Contracts">
+          <section aria-label="Contracts" className="ss-pane">
             <h2>Contracts</h2>
             {result.artifacts.length === 0 ? (
               <p>No contract artifacts.</p>
@@ -381,18 +382,7 @@ export function App() {
             )}
           </section>
 
-          <AssemblyPane
-            artifact={selected}
-            unavailableReason="No deployable contract artifact exists for this compilation; assembly is unavailable."
-            relatedIndexes={relatedIndexes}
-            pinnedIndex={pinnedIndex}
-            onHoverInstruction={setHoverIndex}
-            onTogglePin={togglePin}
-          />
-
-          <StorageGrid artifact={selected} declaringContracts={result.declaringContracts} />
-
-          <section aria-label="Share">
+          <section aria-label="Share" className="ss-pane">
             <h2>Share</h2>
             <button type="button" onClick={handleShare}>
               Copy share link
@@ -407,7 +397,7 @@ export function App() {
               />
             )}
           </section>
-        </>
+        </div>
       )}
 
       <p aria-live="polite" data-testid="relation-announcement" className="visually-hidden-live">

@@ -128,7 +128,9 @@ export function SourceEditor({
               }
             }
           }),
-          EditorView.contentAttributes.of({ 'aria-label': 'Main.sol source' }),
+          // Explicit tabindex so accessibility tooling recognizes the
+          // scrollable editor region as keyboard-reachable content.
+          EditorView.contentAttributes.of({ 'aria-label': 'Main.sol source', tabindex: '0' }),
         ],
       }),
       parent: container,

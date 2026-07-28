@@ -24,7 +24,7 @@
   /* Ink (contrast on pane) */
   --ss-color-fg: #e6e0d6; /* data text, 13.9:1 */
   --ss-color-label: #b7ae9f; /* UI labels, 8.2:1 */
-  --ss-color-fg-muted: #8b8274; /* rail numbers, captions, 4.9:1 */
+  --ss-color-fg-muted: #938a7c; /* rail numbers, captions, 4.99:1 measured */
   --ss-color-faint: #5e564b; /* inactive rail digits (decorative) */
 
   /* Hairlines */

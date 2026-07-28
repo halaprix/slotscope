@@ -14,12 +14,9 @@ import { fileURLToPath } from 'node:url';
 import solc from 'solc';
 import { normalize, type SolcOutput } from '@slotscope/compiler';
 import { SOLC_LONG_VERSION, EXECUTION_ENVIRONMENT } from '@slotscope/domain';
-import { canonicalJson } from '../src/canonical.ts';
-import {
-  FIXTURE_NAMES,
-  FIXTURE_SOURCE_PATH,
-  buildFixtureStandardJson,
-} from '../src/standard-json.ts';
+import { canonicalJson } from '@slotscope/domain';
+import { SOURCE_PATH as FIXTURE_SOURCE_PATH, buildStandardJsonInput } from '@slotscope/compiler';
+import { FIXTURE_NAMES } from '../src/index.ts';
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const update = process.argv.includes('--update');
@@ -44,7 +41,7 @@ async function compileFixture(name: string) {
     process.exit(2);
   }
   const source = readFileSync(join(packageRoot, 'contracts', `${name}.sol`), 'utf8');
-  const input = buildFixtureStandardJson(source);
+  const input = buildStandardJsonInput(source);
   const output = JSON.parse(solc.compile(JSON.stringify(input))) as {
     errors?: RawDiagnostic[];
     sources?: Record<string, { ast?: unknown }>;

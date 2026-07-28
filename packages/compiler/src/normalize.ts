@@ -12,6 +12,7 @@ import { decodeInstructions, splitDeployedBytecode } from './bytecode.ts';
 import type { SolcOutput } from './protocol.ts';
 import { decodeSourceMap } from './source-map.ts';
 import { SOURCE_PATH } from './standard-json.ts';
+import { bytesToHex, strip0x } from '@slotscope/domain';
 
 export class NormalizationError extends Error {
   readonly artifact: string | null;
@@ -27,7 +28,7 @@ const SEVERITY_RANK: Record<string, number> = { error: 0, warning: 1, info: 2 };
 
 async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return bytesToHex(new Uint8Array(digest));
 }
 
 interface AstNode {
@@ -190,8 +191,7 @@ export async function normalize(
       fullyQualifiedName,
       contractName,
       deployable,
-      deployedByteLength:
-        (objectHex.startsWith('0x') ? objectHex.length - 2 : objectHex.length) / 2,
+      deployedByteLength: strip0x(objectHex).length / 2,
       creationBytecodeHex: raw.evm?.bytecode?.object ?? '',
       abi: (raw.abi ?? []) as ContractArtifact['abi'],
       instructions,

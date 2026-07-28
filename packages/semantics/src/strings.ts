@@ -1,3 +1,5 @@
+import { hexToBytes, padWord, wordToBigInt } from '@slotscope/domain';
+
 /**
  * Solidity string/bytes storage forms (S3). Short values live in the base
  * slot with data left-aligned and 2·len in the low byte (even); long values
@@ -13,7 +15,7 @@ export interface StringForm {
 }
 
 export function decodeStringSlot(valueHex: string, isString: boolean): StringForm {
-  const padded = valueHex.padStart(64, '0');
+  const padded = padWord(valueHex);
   const lowByte = parseInt(padded.slice(62, 64), 16);
   if (lowByte % 2 === 0) {
     const byteLength = lowByte / 2;
@@ -23,12 +25,12 @@ export function decodeStringSlot(valueHex: string, isString: boolean): StringFor
     let text: string | null = null;
     if (isString) {
       const bytes = padded.slice(0, byteLength * 2);
-      const raw = Uint8Array.from(bytes.match(/../g)?.map((b) => parseInt(b, 16)) ?? []);
+      const raw = hexToBytes(bytes);
       text = new TextDecoder().decode(raw);
     }
     return { form: 'short', byteLength, text };
   }
-  const marker = BigInt(`0x${padded}`);
+  const marker = wordToBigInt(padded);
   const byteLengthBig = (marker - 1n) / 2n;
   // Canonical long form encodes length >= 32 and nothing else in the word.
   if (byteLengthBig < 32n || byteLengthBig > 1n << 62n) {
@@ -45,7 +47,7 @@ export function decodeStringSlot(valueHex: string, isString: boolean): StringFor
  */
 export function decodeStringChunk(wordHex: string): string {
   const trimmed = wordHex.replace(/(00)+$/u, '');
-  const bytes = Uint8Array.from(trimmed.match(/../g)?.map((b) => parseInt(b, 16)) ?? []);
+  const bytes = hexToBytes(trimmed);
   return new TextDecoder().decode(bytes);
 }
 

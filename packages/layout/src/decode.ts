@@ -23,9 +23,6 @@ export interface DecodeLimits {
 /** Materialization guard for untrusted input (plan rule 13). */
 export const DEFAULT_LIMITS: DecodeLimits = { maxSlots: 256, maxCells: 4096 };
 
-type RawEntry = RawStorageLayout['storage'][number];
-type RawTypes = NonNullable<RawStorageLayout['types']>;
-
 interface Budget {
   cells: number;
   slots: Set<string>;
@@ -290,6 +287,3 @@ function parseBigint(value: string, path: string): bigint {
   }
   return BigInt(value);
 }
-
-/** Convenience guard for callers dealing with RawEntry unions. */
-export type { RawEntry, RawTypes };

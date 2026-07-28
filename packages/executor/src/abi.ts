@@ -4,6 +4,7 @@
  * the UI shows why a form is disabled instead of guessing an encoding.
  */
 import { keccak_256 } from '@noble/hashes/sha3.js';
+import { bytesToHex, padWord, strip0x, toWordHex } from '@slotscope/domain';
 
 export interface AbiParameter {
   readonly name: string;
@@ -48,7 +49,7 @@ export function functionSignature(fn: AbiFunction): string {
 
 export function selectorHex(signature: string): string {
   const digest = keccak_256(new TextEncoder().encode(signature));
-  return [...digest.slice(0, 4)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return bytesToHex(digest.slice(0, 4));
 }
 
 const TWO_POW_256 = 1n << 256n;
@@ -67,7 +68,7 @@ function encodeWordFor(type: string, raw: string): string {
     if (parsed < 0n || parsed >= 1n << bits) {
       throw new AbiValueError(`${value} is out of range for ${type}`);
     }
-    return parsed.toString(16).padStart(64, '0');
+    return toWordHex(parsed);
   }
   const intMatch = INT.exec(type);
   if (intMatch !== null) {
@@ -83,25 +84,25 @@ function encodeWordFor(type: string, raw: string): string {
       throw new AbiValueError(`${value} is out of range for ${type}`);
     }
     const twos = parsed < 0n ? TWO_POW_256 + parsed : parsed;
-    return twos.toString(16).padStart(64, '0');
+    return toWordHex(twos);
   }
   if (type === 'bool') {
     if (value !== 'true' && value !== 'false') {
       throw new AbiValueError(`"${value}" is not a bool (use true or false)`);
     }
-    return (value === 'true' ? 1n : 0n).toString(16).padStart(64, '0');
+    return toWordHex(value === 'true' ? 1n : 0n);
   }
   if (type === 'address') {
-    const hex = value.startsWith('0x') ? value.slice(2) : value;
+    const hex = strip0x(value);
     if (!/^[0-9a-fA-F]{40}$/.test(hex)) {
       throw new AbiValueError(`"${value}" is not a 20-byte address`);
     }
-    return hex.toLowerCase().padStart(64, '0');
+    return padWord(hex.toLowerCase());
   }
   const bytesMatch = BYTES_N.exec(type);
   if (bytesMatch !== null) {
     const size = parseInt(bytesMatch[1]!, 10);
-    const hex = value.startsWith('0x') ? value.slice(2) : value;
+    const hex = strip0x(value);
     if (!/^[0-9a-fA-F]*$/.test(hex) || hex.length !== size * 2) {
       throw new AbiValueError(`"${value}" is not ${size} bytes of hex`);
     }

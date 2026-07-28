@@ -8,6 +8,7 @@ import type {
 } from '@slotscope/domain';
 import { displayTypedValue, sliceWord, type StaticLayoutIndex } from './resolve.ts';
 import { decodeStringChunk } from './strings.ts';
+import { trimHexZeros } from '@slotscope/domain';
 
 /** Struct-member span allowed after a hash (slots). Cut-line: one level. */
 const MAX_MEMBER_DELTA = 1024n;
@@ -15,7 +16,7 @@ const MAX_MEMBER_DELTA = 1024n;
 const MAX_ARRAY_DELTA = 1n << 32n;
 
 function shortHex(wordHex: string): string {
-  const trimmed = wordHex.replace(/^0+(?=.)/, '');
+  const trimmed = trimHexZeros(wordHex);
   return trimmed.length > 18 ? `0x${trimmed.slice(0, 16)}…` : `0x${trimmed}`;
 }
 

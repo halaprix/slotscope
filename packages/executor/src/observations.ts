@@ -14,6 +14,7 @@ import {
   type TraceObservations,
 } from '@slotscope/domain';
 import type { CapturedStep } from './trace.ts';
+import { bytesToHex, hexToBytes, trimHexZeros } from '@slotscope/domain';
 
 const UNKNOWN: SlotExpr = { kind: 'unknown' };
 
@@ -25,15 +26,11 @@ function isUnknown(expr: SlotExpr): boolean {
   return expr.kind === 'unknown';
 }
 
-function bytesToHexPlain(bytes: Uint8Array): string {
-  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 /** Render a SlotExpr for humans (compact, hex-forward). */
 export function renderSlotExpr(expr: SlotExpr): string {
   switch (expr.kind) {
     case 'const': {
-      const trimmed = expr.valueHex.replace(/^0+(?=.)/, '');
+      const trimmed = trimHexZeros(expr.valueHex);
       return `0x${trimmed}`;
     }
     case 'calldata':
@@ -81,9 +78,7 @@ export function analyzeCapture(captured: readonly CapturedStep[]): TraceObservat
       const inputHex = current.memoryHex
         .slice(offset * 2, (offset + length) * 2)
         .padEnd(length * 2, '0');
-      const hashHex = bytesToHexPlain(
-        keccak_256(Uint8Array.from(inputHex.match(/../g)?.map((h) => parseInt(h, 16)) ?? [])),
-      );
+      const hashHex = bytesToHex(keccak_256(hexToBytes(inputHex)));
       let inputExprs: SlotExpr[] | null = null;
       if (offset % 32 === 0 && length % 32 === 0 && length > 0) {
         const exprs: SlotExpr[] = [];

@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 import solc from 'solc';
 import { SOLC_LONG_VERSION } from '@slotscope/domain';
 import { describe, expect, it } from 'vitest';
-import { canonicalJson } from './canonical';
-import { FIXTURE_SOURCE_PATH, buildFixtureStandardJson } from './standard-json';
+import { canonicalJson } from '@slotscope/domain';
+import { SOURCE_PATH as FIXTURE_SOURCE_PATH, buildStandardJsonInput } from '@slotscope/compiler';
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -20,7 +20,7 @@ function readJson(relative: string): Record<string, unknown> {
 
 function compile(name: string): Record<string, unknown> {
   const source = readFileSync(join(packageRoot, 'contracts', `${name}.sol`), 'utf8');
-  return JSON.parse(solc.compile(JSON.stringify(buildFixtureStandardJson(source)))) as Record<
+  return JSON.parse(solc.compile(JSON.stringify(buildStandardJsonInput(source)))) as Record<
     string,
     unknown
   >;

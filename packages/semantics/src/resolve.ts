@@ -10,10 +10,11 @@ import { LayoutDecodeError, decodeStorageLayout } from '@slotscope/layout';
 import { resolveDerivedSlot, resolveInferred, resolveReferenceBaseSlot } from './chains.ts';
 import { accessCostNote, decodeStringSlot } from './strings.ts';
 import type { StorageValueCell } from '@slotscope/domain';
+import { padWord, trimHexZeros, wordToBigInt } from '@slotscope/domain';
 
 /** Slice a 32-byte word: byte offset 0 is the least-significant (rightmost). */
 export function sliceWord(wordHex64: string, byteOffset: number, byteLength: number): string {
-  const padded = wordHex64.padStart(64, '0');
+  const padded = padWord(wordHex64);
   const start = 64 - 2 * (byteOffset + byteLength);
   return padded.slice(start, start + 2 * byteLength);
 }
@@ -22,7 +23,7 @@ const TWO_POW = (bits: bigint) => 1n << bits;
 
 /** Human display for a typed slice (mirrors the ABI decoder's conventions). */
 export function displayTypedValue(typeLabel: string, sliceHex: string): string {
-  const value = BigInt(`0x${sliceHex === '' ? '0' : sliceHex}`);
+  const value = wordToBigInt(sliceHex);
   if (typeLabel.startsWith('uint')) return value.toString(10);
   if (typeLabel.startsWith('int')) {
     const bits = BigInt(sliceHex.length * 4);
@@ -130,7 +131,7 @@ export function unresolved(access: StorageAccessObservation): SemanticResolution
         : [{ path: 'raw value', typeLabel: 'bytes32', display: `0x${access.valueHex}` }],
     reasoning: [
       {
-        fact: `no grounded derivation for slot 0x${access.slotHex.replace(/^0+(?=.)/, '')}`,
+        fact: `no grounded derivation for slot 0x${trimHexZeros(access.slotHex)}`,
         depth: 0,
       },
     ],

@@ -1,4 +1,5 @@
 import type { AssemblyInstruction } from '@slotscope/domain';
+import { strip0x } from '@slotscope/domain';
 
 export class BytecodeDecodeError extends Error {
   constructor(message: string) {
@@ -112,7 +113,7 @@ export function splitDeployedBytecode(objectHex: string): {
   codeHex: string;
   metadataHex: string;
 } {
-  const hex = objectHex.startsWith('0x') ? objectHex.slice(2) : objectHex;
+  const hex = strip0x(objectHex);
   const totalBytes = hex.length / 2;
   if (totalBytes >= 2) {
     const cborLength = parseInt(hex.slice(-4), 16);
@@ -133,7 +134,7 @@ export function decodeInstructions(
   objectHex: string,
   maxCount: number = Number.POSITIVE_INFINITY,
 ): AssemblyInstruction[] {
-  const hex = objectHex.startsWith('0x') ? objectHex.slice(2) : objectHex;
+  const hex = strip0x(objectHex);
   if (hex.length % 2 !== 0 || /[^0-9a-fA-F]/.test(hex)) {
     throw new BytecodeDecodeError(`malformed bytecode hex (length ${hex.length})`);
   }

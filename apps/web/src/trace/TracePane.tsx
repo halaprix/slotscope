@@ -5,6 +5,7 @@ import type {
   StorageAccessObservation,
   TraceObservations,
 } from '@slotscope/domain';
+import { chunkWords, padWord, trimHexZeros } from '@slotscope/domain';
 import {
   renderSlotExpr,
   replayToCursor,
@@ -47,8 +48,8 @@ function previousValue(
 
 /** 32 byte cells; changed bytes highlighted. Old row omitted when unknown. */
 function ByteDiff({ oldHex, newHex }: { oldHex: string | null; newHex: string }) {
-  const next = newHex.padStart(64, '0');
-  const previous = oldHex?.padStart(64, '0') ?? null;
+  const next = padWord(newHex);
+  const previous = oldHex === null ? null : padWord(oldHex);
   const cells = Array.from({ length: 32 }, (_, i) => {
     const byteNew = next.slice(i * 2, i * 2 + 2);
     const byteOld = previous?.slice(i * 2, i * 2 + 2) ?? null;
@@ -76,12 +77,6 @@ function ByteDiff({ oldHex, newHex }: { oldHex: string | null; newHex: string })
       </code>
     </div>
   );
-}
-
-function chunkWords(hex: string): string[] {
-  const words: string[] = [];
-  for (let i = 0; i < hex.length; i += 64) words.push(hex.slice(i, i + 64));
-  return words;
 }
 
 /**
@@ -236,8 +231,7 @@ export function TracePane({
               {storageEntries.map(([slot, value]) => (
                 <li key={slot}>
                   <code>
-                    slot 0x{slot.replace(/^0+(?=.)/, '')} ={' '}
-                    <span className="ss-measured">0x{value}</span>
+                    slot 0x{trimHexZeros(slot)} = <span className="ss-measured">0x{value}</span>
                   </code>
                 </li>
               ))}
@@ -253,8 +247,7 @@ export function TracePane({
                 {transientEntries.map(([slot, value]) => (
                   <li key={slot}>
                     <code>
-                      tslot 0x{slot.replace(/^0+(?=.)/, '')} ={' '}
-                      <span className="ss-measured">0x{value}</span>
+                      tslot 0x{trimHexZeros(slot)} = <span className="ss-measured">0x{value}</span>
                     </code>
                   </li>
                 ))}
@@ -289,8 +282,8 @@ export function TracePane({
                         <span className={access.cold ? 'ss-obs-cold' : 'ss-obs-warm'}>
                           {access.cold ? 'cold' : 'warm'}
                         </span>{' '}
-                        slot 0x{access.slotHex.replace(/^0+(?=.)/, '').slice(0, 16)}
-                        {access.slotHex.replace(/^0+(?=.)/, '').length > 16 ? '…' : ''} ={' '}
+                        slot 0x{trimHexZeros(access.slotHex).slice(0, 16)}
+                        {trimHexZeros(access.slotHex).length > 16 ? '…' : ''} ={' '}
                         <span className="ss-measured">{renderSlotExpr(access.slotExpr)}</span>
                       </code>
                     </button>

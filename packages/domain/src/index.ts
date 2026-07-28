@@ -43,3 +43,13 @@ export type {
   SemanticResolution,
 } from './semantics.ts';
 export { Utf8IndexMap } from './text-index.ts';
+export {
+  bytesToHex,
+  chunkWords,
+  hexToBytes,
+  padWord,
+  strip0x,
+  toWordHex,
+  trimHexZeros,
+  wordToBigInt,
+} from './hex.ts';

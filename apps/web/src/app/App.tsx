@@ -20,6 +20,7 @@ import {
 import { useEffectiveMotion } from '../accessibility/useEffectiveMotion';
 import { AssemblyPane } from '../assembly/AssemblyPane';
 import { SourceEditor, type SourceHighlight } from '../editor/SourceEditor';
+import { ExecutePane } from '../execute/ExecutePane';
 import { StorageGrid } from '../storage/StorageGrid';
 import { InstrumentHeader } from './InstrumentHeader';
 import { buildRelationIndex, innermostRangeAt } from './relationIndex';
@@ -412,6 +413,8 @@ export function App() {
               </label>
             )}
           </section>
+
+          <ExecutePane artifact={selected} />
 
           <section aria-label="Share" className="ss-pane">
             <h2>Share</h2>

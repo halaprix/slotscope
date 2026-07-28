@@ -70,6 +70,15 @@ export interface RawStorageLayout {
   > | null;
 }
 
+/** Raw solc ABI item (loosely typed; the executor's codec interprets it). */
+export interface AbiItem {
+  readonly type: string;
+  readonly name?: string;
+  readonly inputs?: readonly { readonly name: string; readonly type: string }[];
+  readonly outputs?: readonly { readonly name: string; readonly type: string }[];
+  readonly stateMutability?: string;
+}
+
 export interface ContractArtifact {
   /** Deterministic hash of source hash + fully qualified name + environment. */
   readonly id: string;
@@ -78,6 +87,10 @@ export interface ContractArtifact {
   readonly deployable: boolean;
   /** Size of the full deployed bytecode object in bytes (incl. metadata). */
   readonly deployedByteLength: number;
+  /** Creation bytecode (hex, no 0x); empty for non-deployable artifacts. */
+  readonly creationBytecodeHex: string;
+  /** Raw solc ABI. */
+  readonly abi: readonly AbiItem[];
   readonly instructions: readonly AssemblyInstruction[];
   readonly relations: readonly SourceAssemblyRelation[];
   readonly storageLayout: RawStorageLayout | null;

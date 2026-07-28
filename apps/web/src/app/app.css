@@ -689,3 +689,54 @@ input[readonly] {
   white-space: nowrap;
   border: 0;
 }
+
+/* ===== Execute pane ===== */
+.ss-exec-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--ss-space-2);
+  flex-wrap: wrap;
+}
+
+.ss-exec-status {
+  font-family: var(--ss-font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  color: var(--ss-color-fg-muted);
+  text-transform: uppercase;
+}
+
+.ss-exec-address {
+  font-size: var(--ss-font-size-small);
+  color: var(--ss-color-label);
+  overflow-wrap: anywhere;
+}
+
+.ss-exec-functions {
+  list-style: none;
+  padding: 0;
+  margin: var(--ss-space-2) 0 0;
+  display: grid;
+  gap: var(--ss-space-2);
+}
+
+.ss-exec-fn {
+  display: flex;
+  align-items: center;
+  gap: var(--ss-space-2);
+  flex-wrap: wrap;
+  font-size: var(--ss-font-size-small);
+}
+
+.ss-exec-outcome {
+  border: var(--ss-border);
+  border-radius: var(--ss-radius);
+  padding: var(--ss-space-2);
+  margin-top: var(--ss-space-2);
+  font-size: var(--ss-font-size-small);
+}
+
+/* Return values are measured: the only amber in the pane. */
+.ss-measured {
+  color: var(--ss-color-accent);
+}

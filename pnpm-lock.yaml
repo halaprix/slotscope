@@ -86,6 +86,9 @@ importers:
       '@slotscope/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@slotscope/executor':
+        specifier: workspace:*
+        version: link:../../packages/executor
       '@slotscope/fixtures':
         specifier: workspace:*
         version: link:../../packages/fixtures
@@ -178,6 +181,9 @@ importers:
       '@ethereumjs/util':
         specifier: 10.1.2
         version: 10.1.2
+      '@noble/hashes':
+        specifier: 2.2.0
+        version: 2.2.0
       '@slotscope/domain':
         specifier: workspace:*
         version: link:../domain

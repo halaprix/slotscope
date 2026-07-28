@@ -8,11 +8,26 @@
   },
   "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"],
   "references": [
-    { "path": "../../packages/domain/tsconfig.json" },
-    { "path": "../../packages/compiler/tsconfig.json" },
-    { "path": "../../packages/layout/tsconfig.json" },
-    { "path": "../../packages/session/tsconfig.json" },
-    { "path": "../../packages/ui/tsconfig.json" },
-    { "path": "../../packages/fixtures/tsconfig.json" }
+    {
+      "path": "../../packages/domain/tsconfig.json"
+    },
+    {
+      "path": "../../packages/compiler/tsconfig.json"
+    },
+    {
+      "path": "../../packages/layout/tsconfig.json"
+    },
+    {
+      "path": "../../packages/session/tsconfig.json"
+    },
+    {
+      "path": "../../packages/ui/tsconfig.json"
+    },
+    {
+      "path": "../../packages/fixtures/tsconfig.json"
+    },
+    {
+      "path": "../../packages/executor/tsconfig.json"
+    }
   ]
 }

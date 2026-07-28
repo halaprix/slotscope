@@ -190,6 +190,8 @@ export async function normalize(
       deployable,
       deployedByteLength:
         (objectHex.startsWith('0x') ? objectHex.length - 2 : objectHex.length) / 2,
+      creationBytecodeHex: raw.evm?.bytecode?.object ?? '',
+      abi: (raw.abi ?? []) as ContractArtifact['abi'],
       instructions,
       relations,
       storageLayout: (raw.storageLayout as RawStorageLayout | undefined) ?? null,

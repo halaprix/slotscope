@@ -9,6 +9,8 @@ function artifact(id: string, name: string, deployable: boolean): ContractArtifa
     contractName: name,
     deployable,
     deployedByteLength: 0,
+    creationBytecodeHex: '',
+    abi: [],
     instructions: [],
     relations: [],
     storageLayout: null,

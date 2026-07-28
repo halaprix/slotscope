@@ -59,6 +59,7 @@ export interface SolcOutput {
         abi?: unknown[];
         storageLayout?: unknown;
         evm?: {
+          bytecode?: { object?: string };
           deployedBytecode?: { object?: string; opcodes?: string; sourceMap?: string };
         };
       }

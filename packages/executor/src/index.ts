@@ -22,3 +22,15 @@ export {
   type ExecutionWorkerLike,
 } from './execution-client.ts';
 export type { ExecutionWorkerRequest, ExecutionWorkerResponse } from './protocol.ts';
+export {
+  AbiUnsupportedError,
+  AbiValueError,
+  decodeOutputs,
+  encodeCall,
+  functionSignature,
+  isSupportedStaticType,
+  selectorHex,
+  type AbiFunction,
+  type AbiParameter,
+  type DecodedValue,
+} from './abi.ts';

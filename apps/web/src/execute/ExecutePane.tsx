@@ -1,0 +1,260 @@
+import { useEffect, useRef, useState } from 'react';
+import type { ContractArtifact } from '@slotscope/domain';
+import {
+  ExecutionError,
+  createExecutionClient,
+  decodeOutputs,
+  encodeCall,
+  isSupportedStaticType,
+  type AbiFunction,
+  type DecodedValue,
+  type ExecutionClient,
+  type ExecutionStatus,
+} from '@slotscope/executor';
+import ExecutionWorker from '@slotscope/executor/worker?worker';
+
+const STATUS_TEXT: Record<ExecutionStatus, string> = {
+  uninitialized: 'Starting executor…',
+  starting: 'Starting executor…',
+  ready: 'Ready',
+  executing: 'Executing…',
+  replacing: 'Aborting — replacing executor…',
+  failed: 'Executor failed',
+};
+
+interface CallOutcome {
+  fnName: string;
+  success: boolean;
+  decoded: DecodedValue[];
+  returnDataHex: string;
+  gasUsed: bigint;
+  stepCount: number;
+  errorMessage: string | null;
+}
+
+function abiFunctions(artifact: ContractArtifact): AbiFunction[] {
+  return artifact.abi
+    .filter((item) => item.type === 'function')
+    .map((item) => ({
+      type: 'function' as const,
+      name: item.name ?? '',
+      inputs: (item.inputs ?? []).map((input) => ({ name: input.name, type: input.type })),
+      outputs: (item.outputs ?? []).map((output) => ({ name: output.name, type: output.type })),
+      stateMutability: item.stateMutability ?? 'nonpayable',
+    }));
+}
+
+/**
+ * Local deployment + ABI call forms (X4). Executions run in the execution
+ * worker; aborting replaces the worker generation, which by design drops the
+ * deployed state — the pane says so and offers redeploy.
+ */
+export function ExecutePane({ artifact }: { artifact: ContractArtifact | null }) {
+  const clientRef = useRef<ExecutionClient | null>(null);
+  const [status, setStatus] = useState<ExecutionStatus>('starting');
+  const [address, setAddress] = useState<string | null>(null);
+  const [deployedArtifactId, setDeployedArtifactId] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<CallOutcome | null>(null);
+  const [errorText, setErrorText] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [args, setArgs] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const client = createExecutionClient(() => new ExecutionWorker());
+    clientRef.current = client;
+    const unsubscribe = client.onStatusChange(setStatus);
+    client.onProgress = setProgress;
+    client.start().catch((error: unknown) => setErrorText(String(error)));
+    return () => {
+      unsubscribe();
+      client.dispose();
+      clientRef.current = null;
+    };
+  }, []);
+
+  // A different artifact (or a recompile) invalidates the deployment.
+  useEffect(() => {
+    if (artifact?.id !== deployedArtifactId) {
+      setAddress(null);
+      setDeployedArtifactId(null);
+      setOutcome(null);
+      clientRef.current?.reset();
+    }
+  }, [artifact?.id, deployedArtifactId]);
+
+  if (artifact === null || !artifact.deployable) {
+    return (
+      <section aria-label="Execute" className="ss-pane">
+        <h2>Execute</h2>
+        <p>Select a deployable contract to run it locally.</p>
+      </section>
+    );
+  }
+
+  async function handleDeploy() {
+    const client = clientRef.current;
+    if (client === null || artifact === null) return;
+    setErrorText(null);
+    setOutcome(null);
+    setProgress(0);
+    try {
+      const result = await client.execute({
+        mode: 'deploy',
+        payloadHex: artifact.creationBytecodeHex,
+      });
+      if (result.success && result.createdAddressHex !== null) {
+        setAddress(result.createdAddressHex);
+        setDeployedArtifactId(artifact.id);
+      } else {
+        setErrorText(`Deployment reverted: ${result.errorMessage ?? 'unknown error'}`);
+      }
+    } catch (error) {
+      if (error instanceof ExecutionError && error.code === 'cancelled') return;
+      setErrorText(String(error));
+    }
+  }
+
+  async function handleCall(fn: AbiFunction) {
+    const client = clientRef.current;
+    if (client === null || address === null) return;
+    setErrorText(null);
+    setProgress(0);
+    try {
+      const values = fn.inputs.map((input, i) => args[`${fn.name}:${i}`] ?? '');
+      const dataHex = encodeCall(fn, values);
+      const result = await client.execute({ mode: 'call', toHex: address, payloadHex: dataHex });
+      setOutcome({
+        fnName: fn.name,
+        success: result.success,
+        decoded: result.success ? decodeOutputs(fn, result.returnDataHex) : [],
+        returnDataHex: result.returnDataHex,
+        gasUsed: result.gasUsed,
+        stepCount: result.steps.length,
+        errorMessage: result.errorMessage,
+      });
+    } catch (error) {
+      if (error instanceof ExecutionError && error.code === 'cancelled') return;
+      setErrorText(String(error));
+    }
+  }
+
+  function handleAbort() {
+    const replaced = clientRef.current?.cancel();
+    if (replaced !== null && replaced !== undefined) {
+      // Termination drops all executor state, deployment included.
+      setAddress(null);
+      setDeployedArtifactId(null);
+      setOutcome(null);
+      void replaced.catch(() => {});
+    }
+  }
+
+  const functions = abiFunctions(artifact);
+
+  return (
+    <section aria-label="Execute" className="ss-pane">
+      <h2>Execute</h2>
+      <div className="ss-exec-controls">
+        <button type="button" onClick={() => void handleDeploy()} disabled={status !== 'ready'}>
+          Deploy locally
+        </button>
+        {status === 'executing' && (
+          <button type="button" onClick={handleAbort}>
+            Abort execution
+          </button>
+        )}
+        {status === 'failed' && (
+          <button type="button" onClick={() => void clientRef.current?.retry()}>
+            Retry executor
+          </button>
+        )}
+        <span aria-live="polite" data-exec-status={status} className="ss-exec-status">
+          {STATUS_TEXT[status]}
+          {status === 'executing' && progress > 0
+            ? ` — ${progress.toLocaleString('en-US')} steps`
+            : ''}
+        </span>
+      </div>
+
+      {address !== null && (
+        <p className="ss-exec-address">
+          Deployed at <code data-testid="deployed-address">0x{address}</code>
+          <small> (local worker state — Abort or recompile resets it)</small>
+        </p>
+      )}
+
+      {errorText !== null && <p role="alert">{errorText}</p>}
+
+      {address !== null && functions.length > 0 && (
+        <ul className="ss-exec-functions">
+          {functions.map((fn) => {
+            const unsupported = fn.inputs.find((input) => !isSupportedStaticType(input.type));
+            return (
+              <li key={fn.name + fn.inputs.map((i) => i.type).join(',')}>
+                <div className="ss-exec-fn">
+                  <code>
+                    {fn.name}({fn.inputs.map((input) => input.type).join(', ')})
+                  </code>
+                  {fn.inputs.map((input, index) => (
+                    <input
+                      key={index}
+                      aria-label={`${fn.name} argument ${input.name || index} (${input.type})`}
+                      placeholder={`${input.name || 'arg' + index}: ${input.type}`}
+                      size={18}
+                      disabled={unsupported !== undefined}
+                      value={args[`${fn.name}:${index}`] ?? ''}
+                      onChange={(event) =>
+                        setArgs((previous) => ({
+                          ...previous,
+                          [`${fn.name}:${index}`]: event.target.value,
+                        }))
+                      }
+                    />
+                  ))}
+                  {unsupported === undefined ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleCall(fn)}
+                      disabled={status !== 'ready'}
+                    >
+                      Call
+                    </button>
+                  ) : (
+                    <small>{`type ${unsupported.type} not callable in v0.2`}</small>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {outcome !== null && (
+        <div data-testid="execution-outcome" className="ss-exec-outcome">
+          <p>
+            <code>{outcome.fnName}</code> {outcome.success ? 'succeeded' : 'reverted'} ·{' '}
+            {outcome.gasUsed.toLocaleString('en-US')} gas ·{' '}
+            {outcome.stepCount.toLocaleString('en-US')} steps
+          </p>
+          {outcome.success ? (
+            outcome.decoded.length > 0 ? (
+              <ul>
+                {outcome.decoded.map((value, index) => (
+                  <li key={index}>
+                    <code>
+                      {value.type}: <span className="ss-measured">{value.display}</span>
+                    </code>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>No return data.</p>
+            )
+          ) : (
+            <p role="alert">{outcome.errorMessage}</p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

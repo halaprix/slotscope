@@ -22,6 +22,7 @@
     "@replit/codemirror-lang-solidity": "6.0.2",
     "@slotscope/compiler": "workspace:*",
     "@slotscope/domain": "workspace:*",
+    "@slotscope/executor": "workspace:*",
     "@slotscope/fixtures": "workspace:*",
     "@slotscope/layout": "workspace:*",
     "@slotscope/session": "workspace:*",

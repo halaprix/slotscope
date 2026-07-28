@@ -55,8 +55,9 @@ test('roving keyboard focus reaches every cell without redundant tab stops', asy
   await compileFixture(page);
   const grid = page.getByRole('grid', { name: 'Storage layout' });
 
-  // Exactly one tab stop inside the grid.
-  expect(await grid.locator('[tabindex="0"]').count()).toBe(1);
+  // Exactly one roving tab stop among the gridcells (slot-pin buttons in the
+  // rail are separate, one per slot — never 32× per-byte stops).
+  expect(await grid.locator('[role="gridcell"][tabindex="0"]').count()).toBe(1);
 
   await grid.locator('[tabindex="0"]').focus();
   const details = page.locator('[data-testid="storage-details"]');
@@ -74,7 +75,29 @@ test('roving keyboard focus reaches every cell without redundant tab stops', asy
   await expect(details).toContainText('baseAValue');
 
   // Still exactly one roving tab stop after navigation.
-  expect(await grid.locator('[tabindex="0"]').count()).toBe(1);
+  expect(await grid.locator('[role="gridcell"][tabindex="0"]').count()).toBe(1);
+});
+
+test('slot pins toggle by keyboard with aria-pressed and a visible row state', async ({ page }) => {
+  await compileFixture(page);
+  const pin = page.getByRole('button', { name: 'Pin slot 0' });
+  await pin.focus();
+  await page.keyboard.press('Enter');
+  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  await expect(pin).toHaveText('PINNED');
+  await expect(page.locator('.storage-row.is-slot-pinned')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(pin).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.storage-row.is-slot-pinned')).toHaveCount(0);
+});
+
+test('the byte ruler renders 31 to 0 with the LSB emphasized', async ({ page }) => {
+  await compileFixture(page);
+  const ticks = page.locator('.storage-ruler .ruler-tick');
+  await expect(ticks).toHaveCount(32);
+  await expect(ticks.first()).toHaveText('31');
+  await expect(ticks.last()).toHaveText('0');
+  await expect(page.locator('.ruler-tick.is-lsb')).toHaveText('0');
 });
 
 test('remains usable at 200% zoom (1280 CSS px -> 640 px viewport)', async ({ page }) => {

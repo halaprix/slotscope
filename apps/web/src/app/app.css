@@ -384,12 +384,91 @@ main > [role='alert'] {
   color: var(--ss-color-fg-muted);
   font-variant-numeric: tabular-nums;
   z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.storage-slot-pin {
+  font-family: var(--ss-font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.1em;
+  padding: 1px 5px;
+  border: 1px solid var(--ss-color-border-strong);
+  background: transparent;
+  color: var(--ss-color-fg-muted);
+  border-radius: var(--ss-radius);
+}
+
+.storage-slot-pin[aria-pressed='true'] {
+  border-color: var(--ss-color-pin);
+  color: var(--ss-color-pin);
+}
+
+.storage-row.is-slot-pinned {
+  background: var(--ss-color-pin-surface);
+}
+
+.storage-row.is-slot-pinned .storage-slot-label {
+  border-right-color: var(--ss-color-pin);
+  color: var(--ss-color-pin);
+}
+
+/* Byte ruler: 31 → 0, major tick every 8, LSB emphasized. */
+.storage-ruler {
+  position: sticky;
+  top: 0;
+  background: var(--ss-color-rail);
+  border-bottom: 1px solid var(--ss-color-border-strong);
+  z-index: 2;
+  min-height: 0;
+}
+
+.storage-ruler-label {
+  position: sticky;
+  left: 0;
+  background: var(--ss-color-rail);
+  font-family: var(--ss-font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.14em;
+  color: var(--ss-color-fg-muted);
+  text-align: right;
+  padding: 6px var(--ss-space-2) 4px 0;
+  border-right: 1px solid var(--ss-color-border-strong);
+  z-index: 1;
+}
+
+.ruler-tick {
+  font-family: var(--ss-font-mono);
+  font-size: 0.56rem;
+  text-align: center;
+  color: var(--ss-color-faint);
+  font-variant-numeric: tabular-nums;
+  padding: 6px 0 4px;
+  border-left: 1px solid transparent;
+}
+
+.ruler-tick.is-major {
+  color: var(--ss-color-fg-muted);
+  border-left-color: var(--ss-color-border-strong);
+}
+
+.ruler-tick.is-lsb {
+  color: var(--ss-color-warning);
+}
+
+.storage-caption {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--ss-color-fg-muted);
+  max-width: 60ch;
 }
 
 .storage-cell {
   border: 1px solid var(--ss-color-border);
-  min-height: 2rem;
-  padding: 2px 4px;
+  min-height: 2.4rem;
+  padding: 3px 5px;
   font-size: var(--ss-font-size-small);
   overflow: hidden;
 }
@@ -397,6 +476,37 @@ main > [role='alert'] {
 .storage-cell-text {
   font-family: var(--ss-font-mono);
   white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.storage-cell-name {
+  font-size: 0.7rem;
+  color: var(--ss-color-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.storage-cell-meta {
+  font-size: 0.58rem;
+  letter-spacing: 0.06em;
+  color: var(--ss-color-fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.owner-a .storage-cell-meta {
+  color: var(--ss-color-owner-a);
+}
+
+.owner-b .storage-cell-meta {
+  color: var(--ss-color-owner-b);
+}
+
+.owner-c .storage-cell-meta {
+  color: var(--ss-color-owner-c);
 }
 
 .storage-gap {

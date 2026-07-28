@@ -34,6 +34,12 @@ function gridColumn(byteOffset: number, byteLength: number): string {
  * (arrows/Home/End; Enter opens the details region), sticky slot labels,
  * contained horizontal scrolling, and text labels alongside owner colors.
  */
+/** 3-letter chip from a contract name: its capitals/digits, e.g. PI, BA. */
+function ownerChipText(name: string): string {
+  const capitals = name.replace(/[^A-Z0-9]/g, '');
+  return (capitals.length >= 2 ? capitals : name.toUpperCase()).slice(0, 3);
+}
+
 export function StorageGrid({
   artifact,
   declaringContracts,
@@ -42,6 +48,7 @@ export function StorageGrid({
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [focusPos, setFocusPos] = useState<[number, number]>([0, 0]);
   const [details, setDetails] = useState<string | null>(null);
+  const [pinnedSlot, setPinnedSlot] = useState<string | null>(null);
 
   const decoded = useMemo(() => {
     if (artifact === null || artifact.storageLayout === null) return null;
@@ -147,10 +154,6 @@ export function StorageGrid({
   return (
     <section aria-label="Storage">
       <h2>Storage</h2>
-      <p data-testid="byte-direction-legend">
-        Byte direction: offset 0 is the least-significant (rightmost) byte of each slot; byte 31 is
-        leftmost.
-      </p>
       {ownerClass.size > 0 && (
         <p data-testid="owner-legend">
           Declared in:{' '}
@@ -169,76 +172,128 @@ export function StorageGrid({
         ref={gridRef}
         onKeyDown={onKeyDown}
       >
-        {decoded.rows.map((row, rowIndex) => (
-          <div role="row" key={row.slot.toString()} className="storage-row">
-            <div role="rowheader" className="storage-slot-label">
-              slot {row.slot.toString()}
-            </div>
-            {row.segments.map((segment, cellIndex) => {
-              const isFocused = focusPos[0] === rowIndex && focusPos[1] === cellIndex;
-              // Explicit gridRow: segments arrive in ascending byte order but
-              // render right-to-left, so auto-placement would wrap them.
-              const style =
-                segment.kind === 'value'
-                  ? {
-                      gridColumn: gridColumn(segment.cell.byteOffset, segment.cell.byteLength),
-                      gridRow: 1,
-                    }
-                  : {
-                      gridColumn: gridColumn(
-                        segment.fromByte,
-                        segment.toByte - segment.fromByte + 1,
-                      ),
-                      gridRow: 1,
-                    };
-              const cls =
-                segment.kind === 'value'
-                  ? `storage-cell ss-emphasis ${
-                      segment.cell.declaringContract !== null
-                        ? (ownerClass.get(segment.cell.declaringContract) ?? '')
-                        : ''
-                    }`
-                  : 'storage-cell storage-gap';
-              return (
-                <div
-                  role="gridcell"
-                  key={cellIndex}
-                  data-grid-pos={`${rowIndex}:${cellIndex}`}
-                  tabIndex={isFocused ? 0 : -1}
-                  className={cls}
-                  style={style}
-                  aria-label={segmentAria(segment, row.slot)}
-                  onFocus={() => {
-                    setFocusPos([rowIndex, cellIndex]);
-                    openDetails(segment, row.slot);
-                  }}
-                  onClick={() => {
-                    setFocusPos([rowIndex, cellIndex]);
-                    openDetails(segment, row.slot);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault();
-                      openDetails(segment, row.slot);
-                    }
-                  }}
+        {/* Byte ruler: structure carrying the direction rule. Decorative for
+            AT (the caption below keeps the sentence). */}
+        <div className="storage-row storage-ruler" aria-hidden="true">
+          <div className="storage-ruler-label">MSB ◄</div>
+          {Array.from({ length: 32 }, (_, i) => {
+            const byte = 31 - i;
+            const major = byte % 8 === 7 || byte === 31 || byte === 0;
+            return (
+              <span
+                key={byte}
+                className={`ruler-tick${major ? ' is-major' : ''}${byte === 0 ? ' is-lsb' : ''}`}
+                style={{ gridColumn: 2 + i, gridRow: 1 }}
+              >
+                {major ? byte : ''}
+              </span>
+            );
+          })}
+        </div>
+        {decoded.rows.map((row, rowIndex) => {
+          const isSlotPinned = pinnedSlot === row.slot.toString();
+          return (
+            <div
+              role="row"
+              key={row.slot.toString()}
+              className={`storage-row${isSlotPinned ? ' is-slot-pinned' : ''}`}
+            >
+              <div role="rowheader" className="storage-slot-label">
+                <span className="storage-slot-number">slot {row.slot.toString()}</span>
+                <button
+                  type="button"
+                  className="storage-slot-pin"
+                  aria-pressed={isSlotPinned}
+                  aria-label={`Pin slot ${row.slot.toString()}`}
+                  onClick={() => setPinnedSlot(isSlotPinned ? null : row.slot.toString())}
                 >
-                  {segment.kind === 'value' ? (
-                    <span className="storage-cell-text">
-                      {segment.cell.path}
-                      {segment.cell.declaringContract !== null && (
-                        <small> ({segment.cell.declaringContract})</small>
-                      )}
-                    </span>
-                  ) : (
-                    <span aria-hidden="true" />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ))}
+                  {isSlotPinned ? 'PINNED' : 'PIN'}
+                </button>
+              </div>
+              {row.segments.map((segment, cellIndex) => {
+                const isFocused = focusPos[0] === rowIndex && focusPos[1] === cellIndex;
+                // Explicit gridRow: segments arrive in ascending byte order but
+                // render right-to-left, so auto-placement would wrap them.
+                const style =
+                  segment.kind === 'value'
+                    ? {
+                        gridColumn: gridColumn(segment.cell.byteOffset, segment.cell.byteLength),
+                        gridRow: 1,
+                      }
+                    : {
+                        gridColumn: gridColumn(
+                          segment.fromByte,
+                          segment.toByte - segment.fromByte + 1,
+                        ),
+                        gridRow: 1,
+                      };
+                const cls =
+                  segment.kind === 'value'
+                    ? `storage-cell ss-emphasis ${
+                        segment.cell.declaringContract !== null
+                          ? (ownerClass.get(segment.cell.declaringContract) ?? '')
+                          : ''
+                      }`
+                    : 'storage-cell storage-gap';
+                return (
+                  <div
+                    role="gridcell"
+                    key={cellIndex}
+                    data-grid-pos={`${rowIndex}:${cellIndex}`}
+                    tabIndex={isFocused ? 0 : -1}
+                    className={cls}
+                    style={style}
+                    aria-label={segmentAria(segment, row.slot)}
+                    onFocus={() => {
+                      setFocusPos([rowIndex, cellIndex]);
+                      openDetails(segment, row.slot);
+                    }}
+                    onClick={() => {
+                      setFocusPos([rowIndex, cellIndex]);
+                      openDetails(segment, row.slot);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        openDetails(segment, row.slot);
+                      }
+                    }}
+                  >
+                    {segment.kind === 'value' ? (
+                      <span className="storage-cell-text">
+                        <span className="storage-cell-name">{segment.cell.path}</span>
+                        <span className="storage-cell-meta">
+                          {segment.cell.declaringContract !== null
+                            ? `${ownerChipText(segment.cell.declaringContract)} · `
+                            : ''}
+                          {segment.cell.typeLabel} · {segment.cell.byteLength} B
+                        </span>
+                      </span>
+                    ) : (
+                      <span aria-hidden="true" className="storage-cell-text">
+                        {segment.toByte - segment.fromByte + 1 > 3 && (
+                          <span className="storage-cell-meta">
+                            free{' '}
+                            {segment.toByte - segment.fromByte + 1 > 5
+                              ? `· ${segment.toByte - segment.fromByte + 1} B`
+                              : ''}
+                          </span>
+                        )}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
       </div>
+
+      <p data-testid="byte-direction-legend" className="storage-caption">
+        Byte direction: offset 0 is the least-significant (rightmost) byte of each slot; byte 31 is
+        leftmost. Fields pack upward from the least significant byte, so a row reads exactly as the
+        word does in the EVM — hatched cells are unused padding the compiler left behind.
+      </p>
 
       {decoded.collapsed.length > 0 && (
         <div data-testid="collapsed-spans">

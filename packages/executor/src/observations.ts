@@ -15,6 +15,7 @@ import {
 } from '@slotscope/domain';
 import type { CapturedStep } from './trace.ts';
 import { bytesToHex, hexToBytes, trimHexZeros } from '@slotscope/domain';
+import { sharedStackPrefix } from './stack.ts';
 
 const UNKNOWN: SlotExpr = { kind: 'unknown' };
 
@@ -59,42 +60,39 @@ export function analyzeCapture(captured: readonly CapturedStep[]): TraceObservat
   /** Symbolic memory: aligned 32-byte word offset → expression. */
   const symbolicMemory = new Map<number, SlotExpr>();
 
-  for (let i = 0; i < captured.length; i += 1) {
-    const current = captured[i]!;
-    const next = captured[i + 1];
+  // ---- Layer 1 observations (from real operands) ----
+
+  function recordKeccak(current: CapturedStep): void {
+    const stack = current.stackHex;
+    const top = stack.length - 1;
+    if (top < 1) return;
+    const offset = Number(BigInt(`0x${stack[top]!}`));
+    const length = Number(BigInt(`0x${stack[top - 1]!}`));
+    const inputHex = current.memoryHex
+      .slice(offset * 2, (offset + length) * 2)
+      .padEnd(length * 2, '0');
+    const hashHex = bytesToHex(keccak_256(hexToBytes(inputHex)));
+    let inputExprs: SlotExpr[] | null = null;
+    if (offset % 32 === 0 && length % 32 === 0 && length > 0) {
+      const exprs: SlotExpr[] = [];
+      let known = true;
+      for (let w = 0; w < length / 32; w += 1) {
+        const expr = symbolicMemory.get(offset + w * 32);
+        if (expr === undefined || isUnknown(expr)) {
+          known = false;
+          break;
+        }
+        exprs.push(expr);
+      }
+      if (known) inputExprs = exprs;
+    }
+    keccak.push({ stepIndex: current.step.stepIndex, inputHex, hashHex, inputExprs });
+  }
+
+  function recordStorageAccess(current: CapturedStep, next: CapturedStep | undefined): void {
     const opcode = current.step.opcode;
     const stack = current.stackHex;
     const top = stack.length - 1;
-
-    // Fail-safe alignment: if the shadow drifted, reset to all-unknown.
-    if (shadow.length !== stack.length) {
-      shadow = stack.map(() => UNKNOWN);
-    }
-
-    // ---- Layer 1 observations (from real operands) ----
-    if (opcode === 'KECCAK256' && top >= 1) {
-      const offset = Number(BigInt(`0x${stack[top]!}`));
-      const length = Number(BigInt(`0x${stack[top - 1]!}`));
-      const inputHex = current.memoryHex
-        .slice(offset * 2, (offset + length) * 2)
-        .padEnd(length * 2, '0');
-      const hashHex = bytesToHex(keccak_256(hexToBytes(inputHex)));
-      let inputExprs: SlotExpr[] | null = null;
-      if (offset % 32 === 0 && length % 32 === 0 && length > 0) {
-        const exprs: SlotExpr[] = [];
-        let known = true;
-        for (let w = 0; w < length / 32; w += 1) {
-          const expr = symbolicMemory.get(offset + w * 32);
-          if (expr === undefined || isUnknown(expr)) {
-            known = false;
-            break;
-          }
-          exprs.push(expr);
-        }
-        if (known) inputExprs = exprs;
-      }
-      keccak.push({ stepIndex: current.step.stepIndex, inputHex, hashHex, inputExprs });
-    }
 
     if ((opcode === 'SLOAD' || opcode === 'TLOAD') && top >= 0) {
       const slotHex = stack[top]!;
@@ -126,8 +124,14 @@ export function analyzeCapture(captured: readonly CapturedStep[]): TraceObservat
         slotExpr: shadow[top] ?? UNKNOWN,
       });
     }
+  }
 
-    // ---- Layer 2 shadow updates (memory provenance) ----
+  // ---- Layer 2 shadow updates (memory provenance) ----
+
+  function updateSymbolicMemory(current: CapturedStep): void {
+    const opcode = current.step.opcode;
+    const stack = current.stackHex;
+    const top = stack.length - 1;
     if (opcode === 'MSTORE' && top >= 1) {
       const offset = Number(BigInt(`0x${stack[top]!}`));
       if (offset % 32 === 0) {
@@ -140,9 +144,14 @@ export function analyzeCapture(captured: readonly CapturedStep[]): TraceObservat
       const offset = Number(BigInt(`0x${stack[top]!}`));
       symbolicMemory.delete(Math.floor(offset / 32) * 32);
     }
+  }
 
-    // ---- Layer 2 shadow stack transition to the next snapshot ----
-    if (next === undefined) break;
+  // ---- Layer 2 shadow stack transition to the next snapshot ----
+
+  function transitionShadow(current: CapturedStep, next: CapturedStep): void {
+    const opcode = current.step.opcode;
+    const stack = current.stackHex;
+    const top = stack.length - 1;
     const nextStack = next.stackHex;
 
     if (opcode.startsWith('SWAP')) {
@@ -152,17 +161,10 @@ export function analyzeCapture(captured: readonly CapturedStep[]): TraceObservat
         shadow[top] = shadow[top - n]!;
         shadow[top - n] = tmp;
       }
-      continue;
+      return;
     }
 
-    let prefix = 0;
-    while (
-      prefix < stack.length &&
-      prefix < nextStack.length &&
-      stack[prefix] === nextStack[prefix]
-    ) {
-      prefix += 1;
-    }
+    const prefix = sharedStackPrefix(stack, nextStack);
     const pushedCount = nextStack.length - prefix;
     const popped = shadow.slice(prefix);
     shadow = shadow.slice(0, prefix);
@@ -199,6 +201,22 @@ export function analyzeCapture(captured: readonly CapturedStep[]): TraceObservat
       while (pushExprs.length < pushedCount) pushExprs.push(UNKNOWN);
     }
     shadow.push(...pushExprs);
+  }
+
+  for (let i = 0; i < captured.length; i += 1) {
+    const current = captured[i]!;
+    const next = captured[i + 1];
+
+    // Fail-safe alignment: if the shadow drifted, reset to all-unknown.
+    if (shadow.length !== current.stackHex.length) {
+      shadow = current.stackHex.map(() => UNKNOWN);
+    }
+
+    if (current.step.opcode === 'KECCAK256') recordKeccak(current);
+    recordStorageAccess(current, next);
+    updateSymbolicMemory(current);
+    if (next === undefined) break;
+    transitionShadow(current, next);
   }
 
   return deepFreeze({ keccak, storage });

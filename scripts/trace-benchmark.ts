@@ -10,8 +10,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus, totalmem } from 'node:os';
 import { join } from 'node:path';
-import { toWordHex } from '@slotscope/domain';
-import { compileCreationBytecode } from '@slotscope/executor/testing';
+import { toWordHex } from '../packages/domain/src/hex.ts';
+import { compileCreationBytecode } from '../packages/executor/src/testing.ts';
 
 const root = process.cwd();
 const RECORD_BUDGET_MS = 1000;

@@ -6,6 +6,7 @@ import {
   type TraceMachineState,
   type TraceStepDelta,
 } from '@slotscope/domain';
+import { sharedStackPrefix } from './stack.ts';
 
 export const DEFAULT_KEYFRAME_INTERVAL = 512;
 
@@ -81,14 +82,7 @@ export function encodeTrace(
     if (i + 1 < captured.length) {
       const next = captured[i + 1]!;
       // Stack delta: shared prefix stays, the rest is pops then pushes.
-      let prefix = 0;
-      while (
-        prefix < current.stackHex.length &&
-        prefix < next.stackHex.length &&
-        current.stackHex[prefix] === next.stackHex[prefix]
-      ) {
-        prefix += 1;
-      }
+      const prefix = sharedStackPrefix(current.stackHex, next.stackHex);
       deltas.push({
         stackPops: current.stackHex.length - prefix,
         stackPushes: next.stackHex.slice(prefix),

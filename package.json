@@ -13,7 +13,9 @@
     "typecheck": "tsc -b",
     "test:unit": "vitest run",
     "test:fixtures": "vitest run packages/fixtures",
+    "test:e2e": "pnpm --filter @slotscope/web test:e2e",
     "fixtures:verify": "node scripts/verify-fixtures.ts",
+    "build:check": "node scripts/check-bundle.ts",
     "deps:policy": "node scripts/check-dependency-policy.ts",
     "build": "pnpm --filter @slotscope/web build"
   },

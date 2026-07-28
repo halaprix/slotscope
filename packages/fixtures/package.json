@@ -7,9 +7,11 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
-    }
+    },
+    "./contracts/*": "./contracts/*"
   },
   "dependencies": {
+    "@slotscope/compiler": "workspace:*",
     "@slotscope/domain": "workspace:*"
   },
   "devDependencies": {

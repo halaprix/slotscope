@@ -68,6 +68,9 @@ importers:
       '@slotscope/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@slotscope/fixtures':
+        specifier: workspace:*
+        version: link:../../packages/fixtures
       '@slotscope/layout':
         specifier: workspace:*
         version: link:../../packages/layout
@@ -90,9 +93,6 @@ importers:
       '@playwright/test':
         specifier: 1.62.0
         version: 1.62.0
-      '@slotscope/fixtures':
-        specifier: workspace:*
-        version: link:../../packages/fixtures
       '@types/react':
         specifier: 19.2.17
         version: 19.2.17
@@ -142,6 +142,9 @@ importers:
 
   packages/fixtures:
     dependencies:
+      '@slotscope/compiler':
+        specifier: workspace:*
+        version: link:../compiler
       '@slotscope/domain':
         specifier: workspace:*
         version: link:../domain

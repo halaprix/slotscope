@@ -1,7 +1,7 @@
-import { EXECUTION_ENVIRONMENT } from '@slotscope/domain';
+import { SOURCE_PATH, buildStandardJsonInput } from '@slotscope/compiler';
 
 /** Every v0.1 compile presents the single source under this path. */
-export const FIXTURE_SOURCE_PATH = 'Main.sol';
+export const FIXTURE_SOURCE_PATH = SOURCE_PATH;
 
 export const FIXTURE_NAMES = [
   'PackedInheritance',
@@ -11,32 +11,9 @@ export const FIXTURE_NAMES = [
 export type FixtureName = (typeof FIXTURE_NAMES)[number];
 
 /**
- * The fixed Standard JSON input for the locked v0.1 environment. Used to
- * produce fixture ground truth; the runtime compiler worker (T03) builds the
- * identical shape.
+ * Fixture ground truth uses the runtime compiler's own Standard JSON builder,
+ * so the tested input and the shipped input can never drift apart.
  */
 export function buildFixtureStandardJson(sourceUtf8: string): object {
-  return {
-    language: 'Solidity',
-    sources: {
-      [FIXTURE_SOURCE_PATH]: { content: sourceUtf8 },
-    },
-    settings: {
-      evmVersion: EXECUTION_ENVIRONMENT.evmVersion,
-      optimizer: { enabled: EXECUTION_ENVIRONMENT.optimizerEnabled },
-      viaIR: EXECUTION_ENVIRONMENT.viaIR,
-      outputSelection: {
-        '*': {
-          '*': [
-            'abi',
-            'storageLayout',
-            'evm.deployedBytecode.object',
-            'evm.deployedBytecode.opcodes',
-            'evm.deployedBytecode.sourceMap',
-          ],
-          '': ['ast'],
-        },
-      },
-    },
-  };
+  return buildStandardJsonInput(sourceUtf8);
 }

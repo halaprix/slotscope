@@ -137,3 +137,53 @@ bd prime                # Refresh Beads context
 
 **Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/SYNC_CONCEPTS.md for details and anti-patterns.
 <!-- END BEADS CODEX SETUP -->
+
+## Build & Test
+
+SlotScope is a pnpm workspace pinned to Node `24.18.0` and pnpm `11.17.0`
+(corepack). All direct dependencies are exact versions — the `deps:policy`
+gate rejects ranges/tags.
+
+```bash
+corepack prepare pnpm@11.17.0 --activate
+pnpm install --frozen-lockfile
+pnpm --filter @slotscope/web exec playwright install chromium  # once, for e2e
+
+pnpm format:check && pnpm lint && pnpm typecheck
+pnpm test:unit        # vitest unit + property suites (needs Forge 1.5.1 for the cross-check)
+pnpm fixtures:verify  # golden drift check; update ONLY via scripts/verify-fixtures.ts --update
+pnpm test:e2e         # Playwright browser suites (builds + previews automatically)
+pnpm build && pnpm build:check
+pnpm benchmark:v0.1   # after pnpm build; hard 2000ms p95 gates
+pnpm release:verify   # release evidence check
+```
+
+Agent-relay gates route these same commands: implementation = quality+unit,
+delivery = quality+unit+fixtures+build, full = +browser+release, plus a
+human-only clean-profile demo gate (see `.agents/agent-relay/adapter.json`).
+
+## Architecture Overview
+
+Static React/Vite app; all compilation is local (no application network
+requests). Full details: `docs/architecture.md`, ADRs in `docs/adr/`,
+honest cut-line in `docs/limitations-v0.1.md`.
+
+- `packages/domain` — locked solc environment, immutable normalized models, UTF-8/UTF-16 index
+- `packages/compiler` — web-worker solc (exact version or fatal), instruction/source-map decoding, `normalize()`
+- `packages/layout` — solc storageLayout → exact bigint slot/cell model
+- `packages/session` — share-URL schema v1 + bounded codec
+- `packages/ui` — design tokens, focus ring, reduced-motion contract
+- `packages/fixtures` — public fixture corpus, goldens, manifests, Forge cross-check
+- `apps/web` — composition: CodeMirror editor, assembly pane, storage grid, sharing
+
+## Conventions & Patterns
+
+- Compiler output is the only truth: no Solidity reparsing, no heuristics;
+  anything unexpandable renders as an honest typed span, never a guess.
+- solc reports UTF-8 byte offsets; the editor uses UTF-16 code units —
+  always convert through `Utf8IndexMap`, never pass offsets directly.
+- Fixture goldens change only through the `--update` command in a reviewed
+  commit (it prints a semantic diff); CI verifies and never updates.
+- Every animated state needs a persistent border/icon/text equivalent and
+  must pass the keyboard + reduced-motion e2e suites.
+- Correctness/benchmark gates run with zero retries and are never optional.

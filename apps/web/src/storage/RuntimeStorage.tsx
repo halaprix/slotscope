@@ -20,7 +20,7 @@ export function RuntimeStorage({ resolutions }: { resolutions: readonly Semantic
   }
 
   return (
-    <section aria-label="Runtime storage" className="ss-runtime-storage">
+    <section aria-label="Runtime storage" className="ss-runtime-storage" tabIndex={0}>
       <h3>Runtime storage (last traced call)</h3>
       {[...groups.entries()].map(([groupName, byLabel]) => (
         <div key={groupName} className="ss-runtime-group" data-testid="runtime-group">

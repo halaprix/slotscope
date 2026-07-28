@@ -167,7 +167,8 @@
 }
 
 .ss-palette-hint {
-  color: var(--ss-color-fg-muted);
+  /* On the raised control background the muted tier falls under AA. */
+  color: var(--ss-color-label);
   font-size: var(--ss-font-size-micro);
 }
 
@@ -235,6 +236,10 @@
   outline-offset: 2px;
 }
 
+.ss-challenges {
+  grid-column: 1 / -1;
+}
+
 .ss-challenge-track ul {
   list-style: none;
   margin: 0;
@@ -265,6 +270,26 @@
   margin-top: var(--ss-space-2);
   display: grid;
   gap: 6px;
+}
+
+.ss-events button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--ss-space-2);
+  background: transparent;
+  border-color: transparent;
+  max-width: 100%;
+}
+
+.ss-events button:hover:not(:disabled) {
+  background: transparent;
+  border-color: var(--ss-color-border-strong);
+}
+
+.ss-events button code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 
 .ss-events ol {
@@ -415,12 +440,16 @@ main {
   }
 
   main {
+    /* The face scrolls as one instrument: the workbench keeps a dominant
+       guaranteed height (below), lower panes continue underneath. */
     min-height: 0;
-    overflow: hidden;
+    overflow-y: auto;
   }
 
   .ss-workbench {
     overflow: hidden;
+    flex: 1 0 auto;
+    min-height: 62dvh;
   }
 
   .ss-workbench > *,
@@ -882,6 +911,19 @@ input[readonly] {
 }
 
 /* Screen-reader-only live region. */
+/* Visually hidden but focusable/announcable (the file input in Import). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
 .visually-hidden-live {
   position: absolute;
   width: 1px;
@@ -1044,6 +1086,11 @@ input[readonly] {
   background: var(--ss-color-accent-surface);
   border-color: var(--ss-color-accent);
   border-style: dashed;
+}
+
+/* On the amber-tinted cursor row the muted tier dips under AA. */
+[data-testid='assembly-list'] button.is-trace .ss-map {
+  color: var(--ss-color-label);
 }
 
 [data-testid='trace-observations'] button {

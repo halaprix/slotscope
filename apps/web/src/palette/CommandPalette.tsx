@@ -83,13 +83,12 @@ export function CommandPalette({
           }
         }}
       />
-      <div ref={listRef} className="ss-palette-list" role="list">
+      <div ref={listRef} className="ss-palette-list">
         {visible.length === 0 && <p className="ss-trace-empty">No matching command.</p>}
         {visible.map((command) => (
           <button
             key={command.id}
             type="button"
-            role="listitem"
             onClick={() => runAndClose(command)}
             onKeyDown={(event) => {
               if (event.key === 'ArrowDown') {

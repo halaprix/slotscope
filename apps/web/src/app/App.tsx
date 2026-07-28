@@ -82,6 +82,9 @@ export function App() {
     const client = createCompilerClient(() => new CompilerWorker());
     clientRef.current = client;
     const unsubscribe = client.onStatusChange((next) => {
+      if (next === 'ready' && performance.getEntriesByName('ss:worker-ready').length === 0) {
+        performance.mark('ss:worker-ready'); // cold-startup benchmark anchor
+      }
       setStatus(next);
       setGenerations(client.workersCreated);
       if (client.longVersion !== null) setLongVersion(client.longVersion);
@@ -105,11 +108,27 @@ export function App() {
     setPinnedIndex(null);
     setHoverIndex(null);
     setCursorByte(null);
+    // Benchmark marks (plan rule 19): measured from the ACCEPTED Compile
+    // action; previous marks are removed so each run stands alone.
+    for (const name of [
+      'ss:compile-accepted',
+      'ss:worker-done',
+      'ss:normalize-done',
+      'ss:result-painted',
+    ]) {
+      performance.clearMarks(name);
+    }
+    performance.mark('ss:compile-accepted');
     try {
       jobCounterRef.current += 1;
       const raw = await client.compile(source);
+      performance.mark('ss:worker-done');
       const normalized = await normalize(`job-${jobCounterRef.current}`, source, raw);
+      performance.mark('ss:normalize-done');
       setResult(normalized);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => performance.mark('ss:result-painted'));
+      });
       // A restored session's selection/pin apply only if their IDs still
       // resolve against the freshly compiled artifacts.
       const restored = pendingUiRef.current;

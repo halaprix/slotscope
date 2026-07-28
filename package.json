@@ -17,6 +17,7 @@
     "test:a11y": "pnpm --filter @slotscope/web exec playwright test e2e/accessibility.spec.ts",
     "fixtures:verify": "node scripts/verify-fixtures.ts",
     "build:check": "node scripts/check-bundle.ts",
+    "benchmark:v0.1": "node scripts/benchmark-report.ts",
     "deps:policy": "node scripts/check-dependency-policy.ts",
     "build": "pnpm --filter @slotscope/web build"
   },

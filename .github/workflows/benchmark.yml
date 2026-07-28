@@ -1,0 +1,36 @@
+name: benchmark
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+# The reference class is one serialized benchmark at a time, no retries for
+# valid measurements; only proven runner drift justifies an infra rerun.
+concurrency:
+  group: benchmark-${{ github.ref }}
+
+env:
+  NODE_VERSION: 24.18.0
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Install pinned Playwright Chromium
+        run: pnpm --filter @slotscope/web exec playwright install --with-deps chromium
+      - name: Reference benchmark (1 warm-up + 10 isolated runs, hard 2000 ms p95 gates)
+        run: node scripts/benchmark-report.ts
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: benchmark-report
+          path: benchmark-results/

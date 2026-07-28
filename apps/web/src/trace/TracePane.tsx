@@ -53,6 +53,13 @@ export function TracePane({
 
   return (
     <div className="ss-trace" data-testid="trace-pane">
+      {trace.truncatedStepCount > 0 && (
+        <p role="note" data-testid="trace-truncated" className="ss-trace-truncated">
+          Memory guard: showing the first {trace.stepCount.toLocaleString('en-US')} steps;{' '}
+          {trace.truncatedStepCount.toLocaleString('en-US')} further steps executed but were not
+          recorded.
+        </p>
+      )}
       <div className="ss-trace-scrub">
         <div className="ss-trace-steppers" role="group" aria-label="Step modes">
           <button type="button" onClick={() => onCursor(0)} aria-label="Jump to start">

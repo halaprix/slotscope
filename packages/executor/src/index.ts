@@ -9,6 +9,7 @@ export {
 } from './ethereumjs-adapter.ts';
 export {
   DEFAULT_KEYFRAME_INTERVAL,
+  MAX_CAPTURED_STEPS,
   encodeTrace,
   replayToCursor,
   type CapturedStep,

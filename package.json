@@ -20,7 +20,8 @@
     "benchmark:v0.1": "node scripts/benchmark-report.ts",
     "release:verify": "node scripts/release-verify.ts",
     "deps:policy": "node scripts/check-dependency-policy.ts",
-    "build": "pnpm --filter @slotscope/web build"
+    "build": "pnpm --filter @slotscope/web build",
+    "benchmark:trace": "node scripts/trace-benchmark.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

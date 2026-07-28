@@ -29,6 +29,8 @@ jobs:
         run: pnpm --filter @slotscope/web exec playwright install --with-deps chromium
       - name: Reference benchmark (1 warm-up + 10 isolated runs, hard 2000 ms p95 gates)
         run: node scripts/benchmark-report.ts
+      - name: Trace benchmark (5k record < 1s, 50k replay < 150ms, heap <= 512MB)
+        run: node scripts/trace-benchmark.ts
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:

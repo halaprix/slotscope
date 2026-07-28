@@ -42,6 +42,11 @@ export interface TraceStepDelta {
 export interface EncodedTrace {
   readonly keyframeInterval: number;
   readonly stepCount: number;
+  /**
+   * Steps the run executed beyond stepCount, dropped by the memory guard.
+   * Zero for complete traces; never silently nonzero — the UI must say so.
+   */
+  readonly truncatedStepCount: number;
   readonly steps: readonly ExecutionStep[];
   readonly keyframes: readonly TraceKeyframe[];
   /** deltas[i] transforms state-before-step-i into state-before-step-i+1. */

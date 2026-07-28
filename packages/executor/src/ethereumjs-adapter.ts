@@ -11,7 +11,7 @@ import type {
   ExecutorAdapter,
 } from '@slotscope/domain';
 import { analyzeCapture } from './observations.ts';
-import { encodeTrace, type CapturedStep } from './trace.ts';
+import { MAX_CAPTURED_STEPS, encodeTrace, type CapturedStep } from './trace.ts';
 
 /** Deterministic local actor: every v0.2 execution originates here. */
 export const DEPLOYER_ADDRESS_HEX = '0000000000000000000000000000000000001001';
@@ -82,6 +82,7 @@ export class EthereumJsExecutor implements ExecutorAdapter {
     let transientWrites: Record<string, string> = {};
     let pendingStorage: { slotHex: string; valueHex: string } | null = null;
     let pendingTransient: { slotHex: string; valueHex: string } | null = null;
+    let truncatedSteps = 0;
 
     const onStep = (rawEvent: unknown) => {
       const event = rawEvent as StepEvent;
@@ -102,7 +103,9 @@ export class EthereumJsExecutor implements ExecutorAdapter {
       };
       steps.push(step);
 
-      if (capture) {
+      if (capture && captured.length >= MAX_CAPTURED_STEPS) {
+        truncatedSteps += 1;
+      } else if (capture) {
         // Writes announced by the PREVIOUS step become visible now: captured
         // state is always the state BEFORE the current step executes.
         if (pendingStorage !== null) {
@@ -161,7 +164,7 @@ export class EthereumJsExecutor implements ExecutorAdapter {
           result.createdAddress !== undefined ? strip0x(result.createdAddress.toString()) : null,
         errorMessage: error === undefined ? null : String(error.error),
         steps,
-        trace: capture ? encodeTrace(captured, options?.keyframeInterval) : null,
+        trace: capture ? encodeTrace(captured, options?.keyframeInterval, truncatedSteps) : null,
         observations: capture ? analyzeCapture(captured) : null,
       };
     } finally {

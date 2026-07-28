@@ -865,3 +865,13 @@ input[readonly] {
 .ss-obs-warm {
   color: var(--ss-color-warning);
 }
+
+.ss-trace-truncated {
+  font-size: 0.72rem;
+  color: var(--ss-color-warning);
+  border: 1px solid var(--ss-color-warning);
+  background: var(--ss-color-warning-surface);
+  border-radius: var(--ss-radius);
+  padding: var(--ss-space-1) var(--ss-space-2);
+  margin: 0 0 var(--ss-space-2);
+}

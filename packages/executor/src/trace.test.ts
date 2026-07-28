@@ -160,6 +160,18 @@ describe('encodeTrace + replayToCursor properties (synthetic streams)', () => {
     );
   });
 
+  it('reports memory-guard truncation explicitly, never silently', () => {
+    const captured = synthCapture([
+      { push: ['1'.repeat(64)], pop: 0, memWrite: null, store: null },
+      { push: [], pop: 1, memWrite: null, store: null },
+    ]);
+    const complete = encodeTrace(captured, 512);
+    expect(complete.truncatedStepCount).toBe(0);
+    const truncated = encodeTrace(captured, 512, 1234);
+    expect(truncated.stepCount).toBe(2);
+    expect(truncated.truncatedStepCount).toBe(1234);
+  });
+
   it('encoding is deterministic and cursor bounds are enforced', () => {
     const captured = synthCapture([
       { push: ['1'.repeat(64)], pop: 0, memWrite: null, store: null },

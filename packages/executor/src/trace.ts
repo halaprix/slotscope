@@ -9,6 +9,13 @@ import {
 
 export const DEFAULT_KEYFRAME_INTERVAL = 512;
 
+/**
+ * Memory guard: snapshots beyond this are dropped and reported as truncated
+ * (plan X9). A 200k-step trace of 32-byte-word snapshots is already far past
+ * anything the v0.2 UI can present usefully.
+ */
+export const MAX_CAPTURED_STEPS = 200_000;
+
 const WORD_CHARS = 64; // 32 bytes
 
 /** Transient full snapshot captured while the EVM runs (before each step). */
@@ -59,6 +66,7 @@ function singleNewEntry(
 export function encodeTrace(
   captured: readonly CapturedStep[],
   keyframeInterval: number | undefined = DEFAULT_KEYFRAME_INTERVAL,
+  truncatedStepCount = 0,
 ): EncodedTrace {
   keyframeInterval ??= DEFAULT_KEYFRAME_INTERVAL;
   if (keyframeInterval < 1) throw new RangeError('keyframeInterval must be >= 1');
@@ -95,6 +103,7 @@ export function encodeTrace(
   return deepFreeze({
     keyframeInterval,
     stepCount: captured.length,
+    truncatedStepCount,
     steps: captured.map((entry) => entry.step),
     keyframes,
     deltas,

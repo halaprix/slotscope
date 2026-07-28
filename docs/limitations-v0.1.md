@@ -35,11 +35,31 @@ cancun`, optimizer **off**, via-IR **off**. There is no version picker and
 - Untrusted input is guarded: at most 256 slots / 4,096 cells materialize;
   larger exact spans collapse with start, extent, and reason.
 
-## Execution
+## Execution (v0.2 Stepper — what it does and does not do)
 
-None. No deployment, calls, traces, gas, events, reverts, wallets, RPC, or
-real-network anything. `calls: []` in the session schema is a seam for a
-future release, not a feature.
+Local only: the contract is deployed into an in-memory EthereumJS EVM pinned
+to Cancun and called through `EVM.runCall`. There are no transactions, no
+signing, no wallets, no RPC, and no network of any kind.
+
+- **One frame in focus.** Nested calls execute and are recorded (each step
+  carries `frameId`/`depth`), but the UI presents a single stream — there is
+  no call tree in v0.2.
+- **No semantic storage labels.** Storage accesses show slots, values,
+  cold/warm, and symbolic provenance (`keccak(key ‖ p) + offset`), but not
+  variable names. Naming is v0.5.
+- **Shadow stack tracks stack-resident arithmetic only.** Unaligned or
+  byte-wise memory round-trips degrade the expression to `unknown` instead of
+  guessing.
+- **Raw gas only.** `gasLeft` per step; no gas model, cost breakdown, or
+  refund accounting.
+- **No revert decoder.** A failed call shows the EVM's exception; revert
+  reasons and custom errors are not decoded.
+- **Static ABI types only in call forms** (uintN, intN, bool, address,
+  bytesN). Dynamic types disable the form with a stated reason.
+- **Traces are capped** at 200,000 recorded steps; beyond that the inspector
+  says exactly how many steps were dropped.
+- **Aborting drops executor state** by design (the worker generation is
+  terminated), so the contract must be redeployed. The pane says so.
 
 ## Sharing and persistence
 

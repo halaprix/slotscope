@@ -29,6 +29,12 @@ slots.</p>
   declaring-contract attribution from AST ids, packed structs, static arrays,
   hatched padding, and honest "expansion unavailable" spans for anything the
   compiler output can't confidently expand.
+- **Run it locally.** Deploy into an in-browser EVM (EthereumJS, Cancun) and
+  call it through ABI forms, then scrub the trace: stack, memory, calldata,
+  storage overlays, step in/over/out, and the exact instruction plus source
+  range at every step. Storage accesses carry cold/warm flags and symbolic
+  provenance like `keccak(key ‖ slot)` — with `unknown` shown honestly
+  wherever provenance cannot be followed.
 - **Share as a URL.** The whole state — source, locked environment,
   selection, one pin — travels in the `#s=` fragment (schema v1, bounded and
   tamper-rejecting). The recipient recompiles locally; nothing is hosted.
@@ -77,6 +83,6 @@ design system: [docs/design/instrument-identity-v0.15.md](docs/design/instrument
 
 ## Roadmap
 
-v0.1 Compile Spine ✔ → v0.15 Instrument Identity ✔ → **v0.2 Stepper**
-(local execution, trace scrubbing) → v0.5 Semantics (storage provenance) →
-v1.0 Launch. History: [CHANGELOG.md](CHANGELOG.md).
+v0.1 Compile Spine ✔ → v0.15 Instrument Identity ✔ → v0.2 Stepper ✔ →
+**v0.5 Semantics** (named storage provenance) → v1.0 Launch.
+History: [CHANGELOG.md](CHANGELOG.md).

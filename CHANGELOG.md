@@ -4,6 +4,37 @@ All notable changes to SlotScope. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 [roadmap](.resources/slotscope-final-scope-roadmap-v2.0.md) release plan.
 
+## [0.2.0] — 2026-07-28 · Stepper
+
+The execution substrate. Local EVM, recorded traces, and honest storage
+provenance — no semantic labels yet (v0.5).
+
+### Added
+
+- `ExecutorAdapter` seam plus `packages/executor`: EthereumJS 10.1.2 pinned to
+  Cancun, deterministic create/message calls via `EVM.runCall` (no
+  transactions, no signing), stable step identity
+  (`stepIndex`/`frameId`/`pc`/`opcode`/`gasLeft`/`depth`).
+- Trace schema with keyframe/delta encoding and `replayToCursor`, property-
+  tested against direct re-execution at every cursor.
+- Execution worker + client mirroring the compiler lifecycle: progress events,
+  cancel-by-termination with verified replacement, bounded crash recovery,
+  reset.
+- Local deployment and ABI call forms (static types; unsupported types disable
+  with a reason) with a hand-rolled codec and vector tests.
+- Trace inspector: stack/memory/calldata/storage panes, step in/back/over/out,
+  keyboard-native scrubber, and assembly + source synchronization at the
+  cursor.
+- Keccak and storage-access observations with per-run cold/warm flags and
+  shadow-stack `SlotExpr` provenance (`keccak(key ‖ p)`,
+  `keccak(key ‖ p) + fieldOffset`, `keccak(p) + index`), degrading to
+  `unknown` rather than inventing.
+- Trace benchmarks gating the roadmap budgets (5k-step record < 1 s, 50k-step
+  worst-case replay < 150 ms, heap ≤ 512 MB) plus a 200k-step memory guard
+  that reports dropped steps explicitly.
+- ADR 0003: v0.2 architecture freeze for trace, observation, and executor
+  contracts.
+
 ## [0.15.0] — 2026-07-28 · Instrument Identity
 
 The design phase: SlotScope now looks like the measurement instrument it is.

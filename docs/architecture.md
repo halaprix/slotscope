@@ -47,6 +47,21 @@ immutable `CompilationResult` → assembly view + relation index + storage
 decode → UI state (selection + one pin) → session schema v1 → `#s=` URL.
 Transient hover/focus/pin state never mutates the compiled model.
 
+## Execution and trace substrate (v0.2)
+
+Deployment and calls run in a second worker holding one long-lived EthereumJS
+executor per generation; the client mirrors the compiler lifecycle
+(generation/job ids, cancel-by-termination with verified replacement, one
+automatic crash recovery, then explicit retry). Termination drops executor
+state by design — the UI redeploys rather than pretending state survived.
+
+Capture is opt-in per execution: full machine snapshots before each step are
+encoded as keyframes (512-step cadence) plus deltas, so any cursor replays in
+sub-millisecond time. A post-hoc pure analysis derives keccak and storage
+observations plus shadow-stack `SlotExpr` provenance, degrading to `unknown`
+wherever it cannot follow. All of these shapes are frozen — see
+[ADR 0003](adr/0003-v0.2-architecture-freeze.md).
+
 ## Compiler worker lifecycle
 
 Compilation runs in one long-lived classic web worker per generation

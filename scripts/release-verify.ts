@@ -37,6 +37,7 @@ const requiredFiles = [
   'docs/adr/0003-v0.2-architecture-freeze.md',
   'docs/releases/v0.2.md',
   'docs/releases/v0.2-trace-benchmark.md',
+  'docs/releases/v0.5.md',
   'packages/fixtures/manifests/PackedInheritance.json',
   'packages/fixtures/manifests/BranchingSourceMap.json',
   'packages/fixtures/manifests/InvalidDiagnostic.json',

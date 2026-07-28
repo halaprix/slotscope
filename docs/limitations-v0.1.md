@@ -44,9 +44,13 @@ signing, no wallets, no RPC, and no network of any kind.
 - **One frame in focus.** Nested calls execute and are recorded (each step
   carries `frameId`/`depth`), but the UI presents a single stream — there is
   no call tree in v0.2.
-- **No semantic storage labels.** Storage accesses show slots, values,
-  cold/warm, and symbolic provenance (`keccak(key ‖ p) + offset`), but not
-  variable names. Naming is v0.5.
+- **Semantic storage labels (v0.5) are session-local and honest.** Accesses
+  resolve to names (`allowance[k1][k2]`, `mp[k].b`, `arr[i]`, string forms)
+  only when every hop is grounded in recorded keccak bytes plus the static
+  layout. Custom assembly hash schemes, ERC-7201 namespaces, and multi-stage
+  schemes stay `unresolved` (raw slot + value); shadow-only shapes are at
+  most `inferred`. Standard solc layouts only; KeccakFlow collapses after
+  three levels; no real-chain mapping probe.
 - **Shadow stack tracks stack-resident arithmetic only.** Unaligned or
   byte-wise memory round-trips degrade the expression to `unknown` instead of
   guessing.

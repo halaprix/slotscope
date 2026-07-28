@@ -32,9 +32,12 @@ slots.</p>
 - **Run it locally.** Deploy into an in-browser EVM (EthereumJS, Cancun) and
   call it through ABI forms, then scrub the trace: stack, memory, calldata,
   storage overlays, step in/over/out, and the exact instruction plus source
-  range at every step. Storage accesses carry cold/warm flags and symbolic
-  provenance like `keccak(key ‖ slot)` — with `unknown` shown honestly
-  wherever provenance cannot be followed.
+  range at every step.
+- **Storage accesses get honest names.** `allowance[0xaa…][0xbb…]`, `mp[9].b`,
+  `arr[2]` — resolved only when every hop is grounded in recorded keccak
+  bytes and layout facts, with an auditable derivation chain (KeccakFlow),
+  byte-level write diffs, string-form migration badges, and cold/warm Cancun
+  cost facts. Anything ungrounded says `unresolved`, never a guess.
 - **Share as a URL.** The whole state — source, locked environment,
   selection, one pin — travels in the `#s=` fragment (schema v1, bounded and
   tamper-rejecting). The recipient recompiles locally; nothing is hosted.
@@ -84,5 +87,5 @@ design system: [docs/design/instrument-identity-v0.15.md](docs/design/instrument
 ## Roadmap
 
 v0.1 Compile Spine ✔ → v0.15 Instrument Identity ✔ → v0.2 Stepper ✔ →
-**v0.5 Semantics** (named storage provenance) → v1.0 Launch.
+v0.5 Semantics ✔ → **v1.0 Launch**.
 History: [CHANGELOG.md](CHANGELOG.md).

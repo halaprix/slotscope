@@ -4,6 +4,33 @@ All notable changes to SlotScope. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 [roadmap](.resources/slotscope-final-scope-roadmap-v2.0.md) release plan.
 
+## [0.5.0] — 2026-07-28 · Semantics
+
+Honest semantic storage provenance — the product moat.
+
+### Added
+
+- `packages/semantics`: a pure Layer-3 resolver over the frozen v0.2
+  observations plus the static layout. Exact resolutions for static/packed
+  slots, mappings, nested mappings, struct fields inside mapping values,
+  dynamic-array elements via stride (including packed index ranges), array
+  base slots (`.length`), and string forms — every hop grounded in recorded
+  keccak bytes; ungrounded schemes stay `unresolved` with raw slot/value.
+- String short/long decoding with migration detection (in-slot ↔ derived
+  storage) flagged on the exact write.
+- Cancun cold/warm access-cost display facts.
+- Semantic UI: labels + EXACT/INFERRED/UNRESOLVED pills, expandable
+  reasoning chains rendered as KeccakFlow (three levels, then collapsed),
+  old→new byte diffs on writes, migration badges, transient-clearing note,
+  and the runtime storage group beside the static grid.
+- Correctness corpus with deliberate unresolved cases (custom assembly hash).
+
+### Fixed
+
+- Contracts embedding 32+ byte constants (long strings) failed normalization
+  since v0.1: solc's trailing data section was decoded as instructions. The
+  source map now dictates the instruction count; the remainder is data.
+
 ## [0.2.0] — 2026-07-28 · Stepper
 
 The execution substrate. Local EVM, recorded traces, and honest storage

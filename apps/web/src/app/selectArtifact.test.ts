@@ -1,38 +1,15 @@
-import type { CompilationResult, ContractArtifact } from '@slotscope/domain';
+import type { ContractArtifact } from '@slotscope/domain';
 import { describe, expect, it } from 'vitest';
+import { makeArtifact, makeCompilationResult as result } from '../testing/artifacts';
 import { resolveSelection } from './selectArtifact';
 
 function artifact(id: string, name: string, deployable: boolean): ContractArtifact {
-  return {
+  return makeArtifact({
     id,
     fullyQualifiedName: `Main.sol:${name}`,
     contractName: name,
     deployable,
-    deployedByteLength: 0,
-    creationBytecodeHex: '',
-    abi: [],
-    instructions: [],
-    relations: [],
-    storageLayout: null,
-  };
-}
-
-function result(artifacts: ContractArtifact[]): CompilationResult {
-  return {
-    jobId: 'test',
-    environment: {
-      solcLongVersion: '0.8.36+commit.8a079791.Emscripten.clang',
-      evmVersion: 'cancun',
-      optimizerEnabled: false,
-      viaIR: false,
-    },
-    compilerLongVersion: '0.8.36+commit.8a079791.Emscripten.clang',
-    source: { id: 0, path: 'Main.sol', utf8: '', sha256: '' },
-    diagnostics: [],
-    artifacts,
-    declaringContracts: {},
-    contractSpans: [],
-  };
+  });
 }
 
 describe('resolveSelection', () => {

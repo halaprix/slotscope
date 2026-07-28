@@ -1,7 +1,5 @@
-import type { RawStorageLayout } from '@slotscope/domain';
-import { createCancunExecutor, encodeCall, type AbiFunction } from '@slotscope/executor';
-import { compileCreationBytecode } from '@slotscope/executor/testing';
-import solc from 'solc';
+import { encodeCall } from '@slotscope/executor';
+import { deployContract, fn } from '@slotscope/executor/testing';
 import { describe, expect, it } from 'vitest';
 import { resolveAccesses } from './resolve.ts';
 
@@ -29,40 +27,8 @@ contract Corpus {
 }
 `;
 
-function corpusLayout(): RawStorageLayout {
-  const output = JSON.parse(
-    solc.compile(
-      JSON.stringify({
-        language: 'Solidity',
-        sources: { 'Main.sol': { content: CORPUS_SOURCE } },
-        settings: {
-          evmVersion: 'cancun',
-          optimizer: { enabled: false },
-          viaIR: false,
-          outputSelection: { '*': { Corpus: ['storageLayout'] } },
-        },
-      }),
-    ),
-  ) as { contracts: Record<string, Record<string, { storageLayout: RawStorageLayout }>> };
-  return output.contracts['Main.sol']!['Corpus']!.storageLayout;
-}
-
-function fn(name: string, types: string[]): AbiFunction {
-  return {
-    type: 'function',
-    name,
-    inputs: types.map((type, index) => ({ name: `a${index}`, type })),
-    outputs: [],
-    stateMutability: 'nonpayable',
-  };
-}
-
 async function deployedCorpus() {
-  const executor = createCancunExecutor();
-  const creation = compileCreationBytecode(CORPUS_SOURCE, 'Corpus');
-  const deployed = await executor.deploy({ creationBytecodeHex: creation });
-  expect(deployed.success).toBe(true);
-  return { executor, address: deployed.createdAddressHex!, layout: corpusLayout() };
+  return deployContract(CORPUS_SOURCE, 'Corpus');
 }
 
 const OWNER = `0x${'aa'.repeat(20)}`;

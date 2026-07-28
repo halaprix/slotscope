@@ -7,15 +7,13 @@
  *
  *   node scripts/trace-benchmark.ts
  */
-import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus, totalmem } from 'node:os';
 import { join } from 'node:path';
+import { toWordHex } from '@slotscope/domain';
+import { compileCreationBytecode } from '@slotscope/executor/testing';
 
 const root = process.cwd();
-const require_ = createRequire(join(root, 'packages/executor/package.json'));
-const solc = require_('solc') as { compile(input: string): string };
-
 const RECORD_BUDGET_MS = 1000;
 const REPLAY_BUDGET_MS = 150;
 const HEAP_BUDGET_BYTES = 512 * 1024 * 1024;
@@ -39,23 +37,7 @@ contract Spin {
 `;
 
 function creationBytecode(): string {
-  const output = JSON.parse(
-    solc.compile(
-      JSON.stringify({
-        language: 'Solidity',
-        sources: { 'Main.sol': { content: SOURCE } },
-        settings: {
-          evmVersion: 'cancun',
-          optimizer: { enabled: false },
-          viaIR: false,
-          outputSelection: { '*': { Spin: ['evm.bytecode.object'] } },
-        },
-      }),
-    ),
-  ) as { contracts: Record<string, Record<string, { evm: { bytecode: { object: string } } }>> };
-  const object = output.contracts['Main.sol']?.['Spin']?.evm.bytecode.object;
-  if (object === undefined || object.length === 0) fail('benchmark contract failed to compile');
-  return object;
+  return compileCreationBytecode(SOURCE, 'Spin');
 }
 
 async function main() {
@@ -65,7 +47,7 @@ async function main() {
 
   const bytecode = creationBytecode();
   const selector = selectorHex('spin(uint256)');
-  const word = (n: bigint) => n.toString(16).padStart(64, '0');
+  const word = toWordHex;
 
   async function run(rounds: bigint, capture: boolean) {
     const executor = createCancunExecutor();

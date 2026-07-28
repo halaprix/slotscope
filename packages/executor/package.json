@@ -27,6 +27,7 @@
     "@slotscope/lifecycle": "workspace:*"
   },
   "devDependencies": {
+    "@slotscope/compiler": "workspace:*",
     "@types/node": "24.13.3",
     "solc": "0.8.36",
     "typescript": "6.0.3",

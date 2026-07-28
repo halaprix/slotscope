@@ -197,6 +197,9 @@ importers:
         specifier: workspace:*
         version: link:../lifecycle
     devDependencies:
+      '@slotscope/compiler':
+        specifier: workspace:*
+        version: link:../compiler
       '@types/node':
         specifier: 24.13.3
         version: 24.13.3

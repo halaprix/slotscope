@@ -1,6 +1,7 @@
 import type { ContractArtifact, SourceAssemblyRelation } from '@slotscope/domain';
 import { describe, expect, it } from 'vitest';
 import { buildRelationIndex, innermostRangeAt } from './relationIndex';
+import { makeArtifact } from '../testing/artifacts';
 
 function relation(
   instructionIndex: number,
@@ -20,14 +21,7 @@ function relation(
 }
 
 function artifact(relations: SourceAssemblyRelation[]): ContractArtifact {
-  return {
-    id: 'a',
-    fullyQualifiedName: 'Main.sol:A',
-    contractName: 'A',
-    deployable: true,
-    deployedByteLength: 0,
-    creationBytecodeHex: '',
-    abi: [],
+  return makeArtifact({
     instructions: relations.map((r) => ({
       index: r.instructionIndex,
       pc: r.instructionIndex,
@@ -35,8 +29,7 @@ function artifact(relations: SourceAssemblyRelation[]): ContractArtifact {
       pushData: null,
     })),
     relations,
-    storageLayout: null,
-  };
+  });
 }
 
 describe('buildRelationIndex', () => {

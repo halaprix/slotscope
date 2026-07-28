@@ -19,10 +19,20 @@ export class ChallengeDerivationError extends Error {
   }
 }
 
-/** Runs setup calls + the question call; resolves to the LAST call's observations. */
+/**
+ * Runs setup calls + the question call; resolves to the LAST call's
+ * observations plus the steps the instrument itself would resolve against
+ * the outer layout (depth-0 only) — so a challenge can never accept a label
+ * the visible instrument honestly refuses.
+ */
+export interface RunResult {
+  readonly observations: TraceObservations;
+  readonly resolvableSteps: ReadonlySet<number>;
+}
+
 export type RunCalls = (
   calls: readonly { fn: string; args: readonly string[] }[],
-) => Promise<TraceObservations>;
+) => Promise<RunResult>;
 
 /** Derive the canonical expected answer for a challenge, at runtime. */
 export async function deriveExpected(
@@ -43,7 +53,7 @@ export async function deriveExpected(
     return question.kind === 'slot-of-variable' ? String(entry.slot) : String(entry.offset);
   }
 
-  const observations = await runCalls([
+  const { observations, resolvableSteps } = await runCalls([
     ...challenge.setupCalls,
     { fn: question.callFn, args: question.callArgs },
   ]);
@@ -56,7 +66,9 @@ export async function deriveExpected(
   if (question.kind === 'slot-of-access') {
     return `0x${trimHexZeros(access.slotHex)}`;
   }
-  const resolution = resolveAccesses(observations, artifact.storageLayout)[question.accessIndex];
+  const resolution = resolveAccesses(observations, artifact.storageLayout, {
+    resolvableSteps,
+  })[question.accessIndex];
   if (resolution?.label == null) {
     throw new ChallengeDerivationError(
       `access ${question.accessIndex} resolves to no label — label-of-access does not apply`,

@@ -48,11 +48,21 @@ export class CompilerClient extends WorkerLifecycleClient<
   }
 
   compile(sourceUtf8: string, settings?: CompileSettings): Promise<SolcOutput> {
-    return this.submitJob((jobId) =>
-      settings === undefined
+    return this.submitJob((jobId) => {
+      this.#requestedSettings.set(jobId, settings);
+      return settings === undefined
         ? { kind: 'compile', jobId, sourceUtf8 }
-        : { kind: 'compile', jobId, sourceUtf8, settings },
-    );
+        : { kind: 'compile', jobId, sourceUtf8, settings };
+    });
+  }
+
+  /** Requested settings per job, compared against the worker's echo. */
+  #requestedSettings = new Map<number, CompileSettings | undefined>();
+
+  static #settingsKey(settings: CompileSettings | undefined): string {
+    return settings === undefined
+      ? 'default'
+      : `${settings.optimizerEnabled}:${settings.optimizerRuns}:${settings.viaIR}`;
   }
 
   protected makeError(code: string, message: string): Error {
@@ -65,9 +75,24 @@ export class CompilerClient extends WorkerLifecycleClient<
         this.#longVersion = message.longVersion;
         this.markReady(message.longVersion);
         return;
-      case 'result':
+      case 'result': {
+        // ADR 0004: a mismatch between requested and echoed settings is a
+        // fatal job error — the UI must never label the wrong environment.
+        const requested = this.#requestedSettings.get(message.jobId);
+        this.#requestedSettings.delete(message.jobId);
+        if (
+          CompilerClient.#settingsKey(requested) !== CompilerClient.#settingsKey(message.settings)
+        ) {
+          this.failJob(
+            message.jobId,
+            'settings-mismatch',
+            'the worker compiled with different settings than requested',
+          );
+          return;
+        }
         this.completeJob(message.jobId, JSON.parse(message.outputJson) as SolcOutput);
         return;
+      }
       case 'error':
         this.failJob(message.jobId, 'compile-crash', message.message);
         return;

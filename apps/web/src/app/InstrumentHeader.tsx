@@ -128,7 +128,7 @@ export function InstrumentHeader({
                 aria-label="Optimizer runs"
                 onChange={(event) => {
                   const runs = Number(event.target.value);
-                  if (Number.isInteger(runs) && runs >= 1) {
+                  if (Number.isInteger(runs) && runs >= 1 && runs <= 10_000_000) {
                     onSettings({ ...settings, optimizerRuns: runs });
                   }
                 }}

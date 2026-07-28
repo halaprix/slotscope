@@ -6,7 +6,7 @@
  */
 import { keccak_256 } from '@noble/hashes/sha3.js';
 import type { LogObservation } from '@slotscope/domain';
-import { bytesToHex, toWordHex, wordToBigInt } from '@slotscope/domain';
+import { bytesToHex, wordToBigInt } from '@slotscope/domain';
 import { displayStaticWord, isSupportedStaticType } from './abi.ts';
 import type { CapturedStep } from './trace.ts';
 
@@ -76,14 +76,20 @@ export function decodeEventLog(
   for (const event of events) {
     if (event.anonymous === true) continue;
     if (eventTopic0(event) !== topic0) continue;
+    const indexed = event.inputs.filter((input) => input.indexed);
     const nonIndexed = event.inputs.filter((input) => !input.indexed);
+    // The emission must match the signature's exact shape — assembly can
+    // emit any LOGn with any topic0, and inventing a missing topic (or
+    // ignoring an extra one) would be a fabricated field.
+    if (log.topicsHex.length !== 1 + indexed.length) return null;
     if (nonIndexed.some((input) => !isSupportedStaticType(input.type))) return null;
+    if (log.dataHex.length !== nonIndexed.length * 64) return null;
     const fields: DecodedEventField[] = [];
     let topicAt = 1;
     let dataWord = 0;
     for (const input of event.inputs) {
       if (input.indexed) {
-        const topic = log.topicsHex[topicAt] ?? toWordHex(0n);
+        const topic = log.topicsHex[topicAt]!;
         topicAt += 1;
         fields.push({
           name: input.name,
@@ -100,8 +106,7 @@ export function decodeEventLog(
           name: input.name,
           type: input.type,
           indexed: false,
-          display:
-            wordHex.length === 64 ? displayStaticWord(input.type, wordHex) : `0x${log.dataHex}`,
+          display: displayStaticWord(input.type, wordHex),
         });
       }
     }

@@ -68,7 +68,12 @@ function makeRunner(artifact: ContractArtifact): RunCalls {
       expect(last.success).toBe(true);
     }
     expect(last?.observations).not.toBeNull();
-    return last!.observations!;
+    return {
+      observations: last!.observations!,
+      resolvableSteps: new Set(
+        last!.steps.filter((step) => step.depth === 0).map((step) => step.stepIndex),
+      ),
+    };
   };
 }
 

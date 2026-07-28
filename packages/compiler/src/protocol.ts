@@ -25,6 +25,8 @@ export interface ResultResponse {
   jobId: number;
   /** Raw solc Standard JSON output, still serialized. */
   outputJson: string;
+  /** Echo of the settings the worker ACTUALLY built the input with. */
+  settings?: CompileSettings;
 }
 
 export interface JobErrorResponse {

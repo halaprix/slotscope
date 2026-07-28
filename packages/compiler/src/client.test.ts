@@ -85,3 +85,28 @@ describe('CompilerClient jobs', () => {
     expect(client.status).toBe('failed');
   });
 });
+
+describe('settings echo (V13 review fix, ADR 0004)', () => {
+  it('fails the job when the worker echoes different settings than requested', async () => {
+    const { client, worker, ready } = startedClient();
+    worker.emit({ kind: 'ready', longVersion: LONG_VERSION });
+    await ready;
+    const settings = { optimizerEnabled: true, optimizerRuns: 200, viaIR: false };
+    const job = client.compile('contract A {}', settings);
+    const request = worker.requests[worker.requests.length - 1]!;
+    // The worker claims it used the DEFAULTS — a silent settings drop.
+    worker.emit({ kind: 'result', jobId: request.jobId, outputJson: '{}' });
+    await expect(job).rejects.toMatchObject({ code: 'settings-mismatch' });
+  });
+
+  it('accepts a faithful echo', async () => {
+    const { client, worker, ready } = startedClient();
+    worker.emit({ kind: 'ready', longVersion: LONG_VERSION });
+    await ready;
+    const settings = { optimizerEnabled: true, optimizerRuns: 999, viaIR: true };
+    const job = client.compile('contract A {}', settings);
+    const request = worker.requests[worker.requests.length - 1]!;
+    worker.emit({ kind: 'result', jobId: request.jobId, outputJson: '{}', settings });
+    await expect(job).resolves.toEqual({});
+  });
+});

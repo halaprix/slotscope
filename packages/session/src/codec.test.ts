@@ -184,3 +184,17 @@ describe('bounds and rejection', () => {
     ).toThrow();
   });
 });
+
+describe('decompression bounds (V13 review fix)', () => {
+  it('aborts a deflate bomb at the cap instead of materializing it', () => {
+    // ~50MB of zeros compresses to a few KB — must die at MAX_DECODED_BYTES.
+    const bomb = deflateSync(new Uint8Array(50 * 1024 * 1024));
+    const encoded = Buffer.from(bomb).toString('base64url');
+    try {
+      decodeSession(encoded);
+      throw new Error('expected rejection');
+    } catch (error) {
+      expect((error as SessionDecodeError).reason).toBe('too-large');
+    }
+  });
+});

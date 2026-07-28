@@ -72,7 +72,7 @@ export function ChallengePane({
 
   async function runCalls(
     calls: readonly { fn: string; args: readonly string[] }[],
-  ): Promise<TraceObservations> {
+  ): Promise<{ observations: TraceObservations; resolvableSteps: ReadonlySet<number> }> {
     if (artifact === null) throw new Error('challenge contract is not compiled');
     const client = createExecutionClient(() => new ExecutionWorker());
     try {
@@ -85,6 +85,7 @@ export function ChallengePane({
         throw new Error('challenge contract failed to deploy');
       }
       let observations: TraceObservations | null = null;
+      let resolvableSteps: ReadonlySet<number> = new Set();
       for (const [index, call] of calls.entries()) {
         const fn = artifact.abi.find(
           (item) => item.type === 'function' && functionSignature(item as AbiFunction) === call.fn,
@@ -98,9 +99,13 @@ export function ChallengePane({
         });
         if (!executed.success) throw new Error(`challenge call ${call.fn} reverted`);
         observations = executed.observations;
+        // Same rule as the instrument: only outer-frame steps resolve.
+        resolvableSteps = new Set(
+          executed.steps.filter((step) => step.depth === 0).map((step) => step.stepIndex),
+        );
       }
       if (observations === null) throw new Error('the challenge call produced no observations');
-      return observations;
+      return { observations, resolvableSteps };
     } finally {
       client.dispose();
     }

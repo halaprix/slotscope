@@ -75,7 +75,12 @@ async function bankRunner(): Promise<{
       );
     }
     if (last?.observations == null) throw new Error('no observations');
-    return last.observations;
+    return {
+      observations: last.observations,
+      resolvableSteps: new Set(
+        last.steps.filter((step) => step.depth === 0).map((step) => step.stepIndex),
+      ),
+    };
   };
   return { artifact, run };
 }

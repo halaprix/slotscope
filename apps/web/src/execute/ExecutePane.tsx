@@ -18,6 +18,7 @@ import {
   type AbiFunction,
   type DecodedValue,
   type ExecutionClient,
+  type AbiError,
   type ExecutionStatus,
   type RevertForensics,
 } from '@slotscope/executor';
@@ -170,7 +171,8 @@ export function ExecutePane({
     replayRunningRef.current = true;
     void (async () => {
       try {
-        await handleDeploy();
+        const deployedAddress = await handleDeploy();
+        if (deployedAddress === null) return;
         const fns = abiFunctions(artifact);
         for (const call of replay.calls) {
           const fn = fns.find((candidate) => functionSignature(candidate) === call.fn);
@@ -181,7 +183,7 @@ export function ExecutePane({
           fn.inputs.forEach((_, i) => {
             setArgs((prev) => ({ ...prev, [`${fn.name}:${i}`]: call.args[i] ?? '' }));
           });
-          await handleCall(fn, call.args);
+          await handleCall(fn, call.args, deployedAddress);
         }
         if (replay.cursor !== null) setCursor(replay.cursor);
       } finally {
@@ -202,9 +204,9 @@ export function ExecutePane({
     );
   }
 
-  async function handleDeploy() {
+  async function handleDeploy(): Promise<string | null> {
     const client = clientRef.current;
-    if (client === null || artifact === null) return;
+    if (client === null || artifact === null) return null;
     setErrorText(null);
     setOutcome(null);
     setProgress(0);
@@ -217,18 +219,22 @@ export function ExecutePane({
         setAddress(result.createdAddressHex);
         setDeployedArtifactId(artifact.id);
         setCallLog([]);
-      } else {
-        setErrorText(`Deployment reverted: ${result.errorMessage ?? 'unknown error'}`);
+        return result.createdAddressHex;
       }
+      setErrorText(`Deployment reverted: ${result.errorMessage ?? 'unknown error'}`);
     } catch (error) {
-      if (error instanceof ExecutionError && error.code === 'cancelled') return;
+      if (error instanceof ExecutionError && error.code === 'cancelled') return null;
       setErrorText(String(error));
     }
+    return null;
   }
 
-  async function handleCall(fn: AbiFunction, explicitValues?: string[]) {
+  async function handleCall(fn: AbiFunction, explicitValues?: string[], toAddress?: string) {
     const client = clientRef.current;
-    if (client === null || address === null) return;
+    // State updates land after this closure was created (replay): the
+    // caller passes the fresh address explicitly in that path.
+    const target = toAddress ?? address;
+    if (client === null || target === null || artifact === null) return;
     setErrorText(null);
     setProgress(0);
     setTrace(null);
@@ -237,7 +243,7 @@ export function ExecutePane({
       const dataHex = encodeCall(fn, values);
       const result = await client.execute({
         mode: 'call',
-        toHex: address,
+        toHex: target,
         payloadHex: dataHex,
         captureTrace: true,
       });
@@ -259,7 +265,12 @@ export function ExecutePane({
         success: result.success,
         forensics: result.success
           ? null
-          : analyzeRevert(result.steps, result.returnDataHex, result.errorMessage),
+          : analyzeRevert(
+              result.steps,
+              result.returnDataHex,
+              result.errorMessage,
+              artifact.abi.filter((item) => item.type === 'error') as unknown as AbiError[],
+            ),
         decoded: result.success ? decodeOutputs(fn, result.returnDataHex) : [],
         returnDataHex: result.returnDataHex,
         gasUsed: result.gasUsed,
@@ -417,8 +428,9 @@ export function ExecutePane({
                     )}
                     {outcome.forensics.kind === 'custom-error' && (
                       <>
-                        <span className="ss-measured">{outcome.forensics.decoded}</span> — not in
-                        this ABI; raw data below
+                        <span className="ss-measured">{outcome.forensics.decoded}</span>
+                        {outcome.forensics.decoded?.startsWith('unknown') === true &&
+                          ' — not declared in this ABI; raw data below'}
                       </>
                     )}
                     {outcome.forensics.kind === 'empty' && 'revert() with no returndata'}

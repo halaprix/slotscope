@@ -60,8 +60,10 @@ test('a session with calls replays deterministically from the URL (V3)', async (
   await page.getByRole('button', { name: 'Copy share link' }).click();
   const url = await page.locator('[data-testid="share-url"]').inputValue();
 
-  // Opening the link recompiles, redeploys, and replays the recorded call.
+  // Opening the link in a genuinely FRESH document (goto to a fragment on
+  // the same page does not reload) recompiles, redeploys, and replays.
   await page.goto(url);
+  await page.reload();
   await expect(page.locator('[data-testid="deployed-address"]')).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('[data-testid="trace-observations"]')).toBeVisible({
     timeout: 60_000,

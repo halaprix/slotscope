@@ -16,6 +16,7 @@ import {
 import CompilerWorker from '@slotscope/compiler/worker?worker';
 import fixtureSource from '@slotscope/fixtures/contracts/PackedInheritance.sol?raw';
 import {
+  MAX_DECODED_BYTES,
   SessionDecodeError,
   URL_BUDGET_CHARS,
   buildSession,
@@ -281,6 +282,12 @@ export function App() {
   }
 
   function handleImportFile(file: File) {
+    if (file.size > MAX_DECODED_BYTES) {
+      setErrorText(
+        `This session file could not be imported (too-large: files are capped at ${MAX_DECODED_BYTES} bytes).`,
+      );
+      return;
+    }
     void file.text().then((text) => {
       try {
         const session = parseSessionFile(text);
@@ -307,7 +314,12 @@ export function App() {
   const shareSize = useMemo(() => {
     const session = currentSession();
     if (session === null) return null;
-    return encodeSession(session).length;
+    try {
+      return encodeSession(session).length;
+    } catch {
+      // A session the schema rejects is unshareable, never a crash.
+      return null;
+    }
     // Recomputed from the same inputs currentSession reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, selected, pinnedIndex, executeFacts]);
@@ -342,6 +354,8 @@ export function App() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape' && pinnedIndex !== null) {
+        // An open dialog owns Escape (palette/tour close themselves).
+        if (document.querySelector('dialog[open]') !== null) return;
         setPinnedIndex(null);
         setAnnouncement('Pin cleared.');
       }

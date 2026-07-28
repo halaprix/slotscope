@@ -64,9 +64,14 @@ scope.onmessage = (event: MessageEvent<WorkerRequest>) => {
     return;
   }
   try {
-    const input = JSON.stringify(buildStandardJsonInput(request.sourceUtf8, request.settings));
+    const usedSettings = request.settings;
+    const input = JSON.stringify(buildStandardJsonInput(request.sourceUtf8, usedSettings));
     const outputJson = compileStandardJson(input, 0, 0);
-    post({ kind: 'result', jobId: request.jobId, outputJson });
+    post(
+      usedSettings === undefined
+        ? { kind: 'result', jobId: request.jobId, outputJson }
+        : { kind: 'result', jobId: request.jobId, outputJson, settings: usedSettings },
+    );
   } catch (error) {
     post({ kind: 'error', jobId: request.jobId, code: 'compile-crash', message: String(error) });
   }

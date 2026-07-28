@@ -1,5 +1,5 @@
 import { canonicalJson } from '@slotscope/domain';
-import { deflateSync, inflateSync } from 'fflate';
+import { Inflate, deflateSync } from 'fflate';
 import { sessionV1Schema, sessionV2Schema, upgradeSessionV1, type SessionV2 } from './schema.ts';
 
 /** Decoded payloads are bounded to 256 KiB before JSON parsing. */
@@ -41,6 +41,39 @@ function base64urlToBytes(encoded: string): Uint8Array {
   }
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+/**
+ * Inflate with the output bound enforced DURING decompression: a deflate
+ * bomb aborts at the cap instead of materializing attacker-sized output.
+ */
+function boundedInflate(compressed: Uint8Array): Uint8Array {
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const inflator = new Inflate((chunk) => {
+    total += chunk.length;
+    if (total > MAX_DECODED_BYTES) {
+      // Thrown from the callback, this aborts decompression immediately.
+      throw new SessionDecodeError(
+        'too-large',
+        `decoded payload exceeds ${MAX_DECODED_BYTES} bytes`,
+      );
+    }
+    chunks.push(chunk);
+  });
+  try {
+    inflator.push(compressed, true);
+  } catch (error) {
+    if (error instanceof SessionDecodeError) throw error;
+    throw new SessionDecodeError('inflate', 'payload does not inflate');
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
   return bytes;
 }
 
@@ -117,15 +150,7 @@ export function decodeSession(encoded: string): SessionV2 {
     );
   }
   const compressed = base64urlToBytes(encoded);
-  let bytes: Uint8Array;
-  try {
-    bytes = inflateSync(compressed);
-  } catch {
-    throw new SessionDecodeError('inflate', 'payload does not inflate');
-  }
-  if (bytes.length > MAX_DECODED_BYTES) {
-    throw new SessionDecodeError('too-large', `decoded payload exceeds ${MAX_DECODED_BYTES} bytes`);
-  }
+  const bytes = boundedInflate(compressed);
   let parsed: unknown;
   try {
     parsed = JSON.parse(new TextDecoder().decode(bytes));

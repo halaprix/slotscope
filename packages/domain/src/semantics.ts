@@ -39,4 +39,6 @@ export interface SemanticResolution {
   readonly accessCostNote: string | null;
   /** String storage-form migration triggered by this write, if any. */
   readonly migration: 'to-long' | 'to-short' | null;
+  /** Last value seen for this slot earlier in the trace; null on first touch. */
+  readonly previousValueHex: string | null;
 }

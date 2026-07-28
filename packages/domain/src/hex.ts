@@ -35,6 +35,11 @@ export function wordToBigInt(hex: string): bigint {
   return BigInt(`0x${hex === '' ? '0' : hex}`);
 }
 
+/** A number as at-least-4-nibble 0x hex (program counters, offsets). */
+export function toHex4(value: number): string {
+  return `0x${value.toString(16).padStart(4, '0')}`;
+}
+
 /** Split a hex string into 32-byte words (last word may be short). */
 export function chunkWords(hex: string): string[] {
   const words: string[] = [];

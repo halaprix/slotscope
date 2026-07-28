@@ -208,7 +208,11 @@ export function resolveAccesses(
       index,
       lastValueBySlot.get(access.slotHex) ?? null,
     );
-    resolution = { ...resolution, accessCostNote: accessCostNote(access.kind, access.cold) };
+    resolution = {
+      ...resolution,
+      accessCostNote: accessCostNote(access.kind, access.cold),
+      previousValueHex: lastValueBySlot.get(access.slotHex) ?? null,
+    };
     if (access.valueHex !== null) lastValueBySlot.set(access.slotHex, access.valueHex);
     return resolution;
   });

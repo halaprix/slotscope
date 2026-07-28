@@ -21,6 +21,7 @@ export function resolution(
     baseVariable: null,
     accessCostNote: null,
     migration: null,
+    previousValueHex: null,
     ...fields,
   };
 }

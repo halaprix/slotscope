@@ -49,6 +49,7 @@ export {
   hexToBytes,
   padWord,
   strip0x,
+  toHex4,
   toWordHex,
   trimHexZeros,
   wordToBigInt,

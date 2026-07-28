@@ -1,4 +1,5 @@
 import type { SemanticResolution } from '@slotscope/domain';
+import { MigrationBadge, StatusPill } from '@slotscope/ui';
 
 /**
  * Runtime storage grouping (S5): the slots the last traced call actually
@@ -27,9 +28,7 @@ export function RuntimeStorage({ resolutions }: { resolutions: readonly Semantic
           <ul>
             {[...byLabel.values()].map((resolution) => (
               <li key={resolution.accessId}>
-                <span className={`ss-status-pill is-${resolution.status}`}>
-                  {resolution.status.toUpperCase()}
-                </span>{' '}
+                <StatusPill status={resolution.status} />{' '}
                 <code>
                   {resolution.label ?? 'unresolved slot'}
                   {resolution.decodedValues.length > 0 && (
@@ -42,9 +41,7 @@ export function RuntimeStorage({ resolutions }: { resolutions: readonly Semantic
                   )}
                 </code>
                 {resolution.migration !== null && (
-                  <span className="ss-migration-badge">
-                    {resolution.migration === 'to-long' ? 'migrated → long' : 'migrated → short'}
-                  </span>
+                  <MigrationBadge migration={resolution.migration} />
                 )}
               </li>
             ))}

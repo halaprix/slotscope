@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { ContractArtifact } from '@slotscope/domain';
 import { INSTRUCTION_DISPLAY_LIMIT } from './limits';
+import { toHex4 } from '@slotscope/domain';
 
 export interface AssemblyPaneProps {
   artifact: ContractArtifact | null;
@@ -13,10 +14,6 @@ export interface AssemblyPaneProps {
   pinnedIndex: number | null;
   onHoverInstruction: (index: number | null) => void;
   onTogglePin: (index: number) => void;
-}
-
-function formatPc(pc: number): string {
-  return `0x${pc.toString(16).padStart(4, '0')}`;
 }
 
 /**
@@ -109,11 +106,11 @@ export function AssemblyPane({
                     moveFocus(instruction.index, -1);
                   }
                 }}
-                aria-label={`PC ${formatPc(instruction.pc)} ${instruction.opcode}${
+                aria-label={`PC ${toHex4(instruction.pc)} ${instruction.opcode}${
                   instruction.pushData !== null ? ` 0x${instruction.pushData}` : ''
                 }, ${mappingText}${isPinned ? ', pinned' : ''}`}
               >
-                <span className="ss-addr">{formatPc(instruction.pc)}</span>
+                <span className="ss-addr">{toHex4(instruction.pc)}</span>
                 <code className="ss-op">
                   {instruction.opcode}
                   {instruction.pushData !== null && (

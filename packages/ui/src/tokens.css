@@ -1,36 +1,63 @@
 /**
- * SlotScope v0.1 design tokens. Every implemented surface uses these custom
- * properties; raw hex values outside this file are a review defect.
+ * SlotScope Instrument Identity tokens (design spec:
+ * docs/design/instrument-identity-v0.15.md). Every implemented surface uses
+ * these custom properties; raw hex values outside this file are a review
+ * defect.
  *
- * Motion contract: --ss-duration-* collapse to 0ms when the effective motion
+ * The one rule: amber is forbidden on any control. Chassis and controls stay
+ * graphite; only measured values glow.
+ *
+ * Motion contract: duration tokens collapse to 0ms when the effective motion
  * preference is `reduce` (data-motion on the root element). Meaning is never
  * carried by motion alone — every animated change has a persistent
  * border/icon/text equivalent.
  */
 :root {
-  /* Color (WCAG AA on --ss-color-bg) */
-  --ss-color-bg: #ffffff;
-  --ss-color-surface: #f4f5f7;
-  --ss-color-fg: #1a1d21;
-  --ss-color-fg-muted: #4b5560;
-  --ss-color-border: #c4ccd4;
-  --ss-color-accent: #0b5cad;
-  --ss-color-accent-surface: #e3eefc;
-  --ss-color-error: #b3261e;
-  --ss-color-error-surface: #fdecea;
-  --ss-color-warning: #7a5900;
-  --ss-color-warning-surface: #fff4d6;
-  --ss-color-pin: #6a3ab8;
-  --ss-color-pin-surface: #f0e8fd;
-  --ss-color-focus: #b34700;
+  color-scheme: dark;
 
-  /* Inheritance-owner identity: token plus text label, never color alone */
-  --ss-color-owner-a: #0b5cad;
-  --ss-color-owner-a-surface: #e3eefc;
-  --ss-color-owner-b: #1d6b45;
-  --ss-color-owner-b-surface: #e2f4ea;
-  --ss-color-owner-c: #6a3ab8;
-  --ss-color-owner-c-surface: #f0e8fd;
+  /* Ground */
+  --ss-color-bg: #1b1917; /* chassis */
+  --ss-color-surface: #1e1c19; /* pane */
+  --ss-color-rail: #1c1a18; /* address rails, ruler header */
+  --ss-color-raised: #232020;
+
+  /* Ink (contrast on pane) */
+  --ss-color-fg: #e6e0d6; /* data text, 13.9:1 */
+  --ss-color-label: #b7ae9f; /* UI labels, 8.2:1 */
+  --ss-color-fg-muted: #8b8274; /* rail numbers, captions, 4.9:1 */
+  --ss-color-faint: #5e564b; /* inactive rail digits (decorative) */
+
+  /* Hairlines */
+  --ss-color-border: #2b2723;
+  --ss-color-border-strong: #35302a;
+
+  /* Phosphor: measured values only, never controls */
+  --ss-color-accent: #f0a93c;
+  --ss-color-accent-surface: rgba(240, 169, 60, 0.12);
+
+  /* Pinned state: cyan, nothing else */
+  --ss-color-pin: #8ecfd2;
+  --ss-color-pin-surface: rgba(142, 207, 210, 0.1);
+
+  /* Keyboard focus: third hue, collides with neither accent */
+  --ss-color-focus: #9d8cff;
+
+  /* Diagnostics */
+  --ss-color-error: #eb6a5e;
+  --ss-color-error-surface: rgba(235, 106, 94, 0.12);
+  --ss-color-warning: #e3c793;
+  --ss-color-warning-surface: rgba(227, 199, 147, 0.1);
+
+  /* Inheritance owners: hue + text chip, never color alone */
+  --ss-color-owner-a: #eb93a6;
+  --ss-color-owner-a-border: #7a4d58;
+  --ss-color-owner-a-surface: rgba(235, 147, 166, 0.07);
+  --ss-color-owner-b: #a8c47c;
+  --ss-color-owner-b-border: #5d6f45;
+  --ss-color-owner-b-surface: rgba(168, 196, 124, 0.07);
+  --ss-color-owner-c: #93a9e6;
+  --ss-color-owner-c-border: #4f5c85;
+  --ss-color-owner-c-surface: rgba(147, 169, 230, 0.07);
 
   /* Spacing */
   --ss-space-1: 0.25rem;
@@ -38,25 +65,31 @@
   --ss-space-3: 1rem;
   --ss-space-4: 1.5rem;
 
-  /* Type */
-  --ss-font-ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --ss-font-mono: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, monospace;
-  --ss-font-size: 1rem;
-  --ss-font-size-small: 0.875rem;
+  /* Two voices: Archivo speaks, Spline Sans Mono measures */
+  --ss-font-ui: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ss-font-mono: 'Spline Sans Mono', ui-monospace, 'Cascadia Code', Menlo, monospace;
+  --ss-font-size: 0.9375rem;
+  --ss-font-size-small: 0.8125rem;
+  --ss-font-size-eyebrow: 0.625rem;
+  --ss-tracking-eyebrow: 0.16em;
 
   /* Borders and focus */
-  --ss-radius: 4px;
+  --ss-radius: 2px;
   --ss-border: 1px solid var(--ss-color-border);
   --ss-focus-ring-width: 3px;
 
-  /* Motion (nonessential emphasis only) */
-  --ss-duration-emphasis: 150ms;
-  --ss-ease: cubic-bezier(0.2, 0, 0.2, 1);
+  /* Motion (nonessential emphasis only; the latch is the one moment) */
+  --ss-duration-emphasis: 130ms;
+  --ss-dur-latch: 130ms;
+  --ss-dur-step: 40ms;
+  --ss-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 /* Effective reduced motion: zero duration, persistent equivalents remain. */
 :root[data-motion='reduce'] {
   --ss-duration-emphasis: 0ms;
+  --ss-dur-latch: 0ms;
+  --ss-dur-step: 0ms;
 }
 
 /* High-contrast, always-visible keyboard focus. */
@@ -70,6 +103,7 @@ body {
   color: var(--ss-color-fg);
   font-family: var(--ss-font-ui);
   font-size: var(--ss-font-size);
+  margin: 0;
 }
 
 /* Nonessential emphasis transition, collapses to instant under reduce. */
@@ -78,4 +112,12 @@ body {
     background-color var(--ss-duration-emphasis) var(--ss-ease),
     border-color var(--ss-duration-emphasis) var(--ss-ease),
     outline-color var(--ss-duration-emphasis) var(--ss-ease);
+}
+
+@media (forced-colors: active) {
+  .ss-emphasis,
+  button,
+  [role='gridcell'] {
+    border: 1px solid CanvasText;
+  }
 }

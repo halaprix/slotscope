@@ -32,7 +32,7 @@ test('no-preference keeps motion tokens active', async ({ page }) => {
   const duration = await page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue('--ss-duration-emphasis').trim(),
   );
-  expect(parseFloat(duration)).toBeCloseTo(0.15);
+  expect(parseFloat(duration)).toBeCloseTo(0.13);
 });
 
 test('local override adds reduction and cannot be undone by a URL', async ({ page }) => {

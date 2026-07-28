@@ -4,17 +4,18 @@ import {
   CompileError,
   createCompilerClient,
   type CompilerClient,
+  type CompilerStatus,
   type SolcOutput,
 } from '@slotscope/compiler';
 import CompilerWorker from '@slotscope/compiler/worker?worker';
 import fixtureSource from '@slotscope/fixtures/contracts/PackedInheritance.sol?raw';
 
-type UiStatus = 'starting' | 'ready' | 'compiling' | 'failed';
-
-const STATUS_TEXT: Record<UiStatus, string> = {
+const STATUS_TEXT: Record<CompilerStatus, string> = {
+  uninitialized: 'Starting compiler…',
   starting: 'Starting compiler…',
   ready: 'Ready',
   compiling: 'Compiling…',
+  replacing: 'Cancelling — verifying replacement worker…',
   failed: 'Compiler failed',
 };
 
@@ -41,7 +42,7 @@ function summarizeArtifacts(output: SolcOutput): ArtifactSummary[] {
 
 export function App() {
   const clientRef = useRef<CompilerClient | null>(null);
-  const [status, setStatus] = useState<UiStatus>('starting');
+  const [status, setStatus] = useState<CompilerStatus>('starting');
   const [longVersion, setLongVersion] = useState<string | null>(null);
   const [source, setSource] = useState<string>(fixtureSource);
   const [output, setOutput] = useState<SolcOutput | null>(null);
@@ -51,22 +52,16 @@ export function App() {
   useEffect(() => {
     const client = createCompilerClient(() => new CompilerWorker());
     clientRef.current = client;
-    let alive = true;
-    client
-      .start()
-      .then((version) => {
-        if (!alive) return;
-        setLongVersion(version);
-        setGenerations(client.workersCreated);
-        setStatus('ready');
-      })
-      .catch((error: unknown) => {
-        if (!alive) return;
-        setErrorText(String(error));
-        setStatus('failed');
-      });
+    const unsubscribe = client.onStatusChange((next) => {
+      setStatus(next);
+      setGenerations(client.workersCreated);
+      if (client.longVersion !== null) setLongVersion(client.longVersion);
+    });
+    client.start().catch((error: unknown) => {
+      setErrorText(String(error));
+    });
     return () => {
-      alive = false;
+      unsubscribe();
       client.dispose();
       clientRef.current = null;
     };
@@ -75,21 +70,31 @@ export function App() {
   async function handleCompile() {
     const client = clientRef.current;
     if (client === null) return;
-    setStatus('compiling');
     setOutput(null);
     setErrorText(null);
     try {
       const result = await client.compile(source);
       setOutput(result);
-      setGenerations(client.workersCreated);
-      setStatus('ready');
     } catch (error) {
-      if (error instanceof CompileError && error.code === 'superseded') {
-        return; // a newer compile owns the UI state
+      if (
+        error instanceof CompileError &&
+        (error.code === 'superseded' || error.code === 'cancelled')
+      ) {
+        return; // cancellation/supersession owns the UI state
       }
       setErrorText(String(error));
-      setStatus(clientRef.current?.status === 'failed' ? 'failed' : 'ready');
     }
+  }
+
+  function handleCancel() {
+    clientRef.current?.cancel()?.catch(() => {
+      // Replacement failure is surfaced through status + alert already.
+    });
+  }
+
+  function handleRetry() {
+    setErrorText(null);
+    clientRef.current?.retry().catch((error: unknown) => setErrorText(String(error)));
   }
 
   const diagnostics = output?.errors ?? [];
@@ -117,6 +122,16 @@ export function App() {
           <button type="button" onClick={handleCompile} disabled={status !== 'ready'}>
             Compile
           </button>
+          {status === 'compiling' && (
+            <button type="button" onClick={handleCancel}>
+              Cancel
+            </button>
+          )}
+          {status === 'failed' && (
+            <button type="button" onClick={handleRetry}>
+              Retry
+            </button>
+          )}
           <p role="status" data-status={status} data-generations={generations}>
             {STATUS_TEXT[status]}
             {longVersion !== null ? ` — worker solc ${longVersion}` : ''}

@@ -80,6 +80,9 @@ importers:
       '@replit/codemirror-lang-solidity':
         specifier: 6.0.2
         version: 6.0.2(@codemirror/language@6.12.4)
+      '@slotscope/challenges':
+        specifier: workspace:*
+        version: link:../../packages/challenges
       '@slotscope/compiler':
         specifier: workspace:*
         version: link:../../packages/compiler
@@ -135,6 +138,37 @@ importers:
       vite:
         specifier: 8.1.5
         version: 8.1.5(@types/node@24.13.3)
+      vitest:
+        specifier: 4.1.10
+        version: 4.1.10(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(vite@8.1.5(@types/node@24.13.3))
+
+  packages/challenges:
+    dependencies:
+      '@slotscope/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@slotscope/executor':
+        specifier: workspace:*
+        version: link:../executor
+      '@slotscope/semantics':
+        specifier: workspace:*
+        version: link:../semantics
+      zod:
+        specifier: 4.4.3
+        version: 4.4.3
+    devDependencies:
+      '@slotscope/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      '@types/node':
+        specifier: 24.13.3
+        version: 24.13.3
+      solc:
+        specifier: 0.8.36
+        version: 0.8.36(debug@4.4.3(supports-color@7.2.0))
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
       vitest:
         specifier: 4.1.10
         version: 4.1.10(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(vite@8.1.5(@types/node@24.13.3))

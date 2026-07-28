@@ -153,6 +153,38 @@
   outline-offset: 2px;
 }
 
+.ss-challenge-track ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ss-space-2);
+}
+
+.ss-challenge-done {
+  color: var(--ss-color-owner-b);
+}
+
+.ss-challenge-active {
+  margin-top: var(--ss-space-3);
+  border-top: var(--ss-border);
+  padding-top: var(--ss-space-3);
+}
+
+.ss-challenge-hint {
+  font-size: var(--ss-font-size-micro);
+  color: var(--ss-color-fg-muted);
+}
+
+.ss-challenge-check {
+  border: 1px solid var(--ss-color-border);
+  border-radius: var(--ss-radius);
+  margin-top: var(--ss-space-2);
+  display: grid;
+  gap: 6px;
+}
+
 .ss-events ol {
   list-style: none;
   margin: 0;

@@ -20,6 +20,7 @@
     "@fontsource/spline-sans-mono": "5.3.0",
     "@lezer/highlight": "1.2.3",
     "@replit/codemirror-lang-solidity": "6.0.2",
+    "@slotscope/challenges": "workspace:*",
     "@slotscope/compiler": "workspace:*",
     "@slotscope/domain": "workspace:*",
     "@slotscope/executor": "workspace:*",

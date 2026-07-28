@@ -1,0 +1,25 @@
+{
+  "name": "@slotscope/challenges",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "dependencies": {
+    "@slotscope/domain": "workspace:*",
+    "@slotscope/executor": "workspace:*",
+    "@slotscope/semantics": "workspace:*",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@slotscope/compiler": "workspace:*",
+    "@types/node": "24.13.3",
+    "solc": "0.8.36",
+    "typescript": "6.0.3",
+    "vitest": "4.1.10"
+  }
+}

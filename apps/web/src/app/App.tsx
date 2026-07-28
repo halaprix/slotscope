@@ -32,6 +32,7 @@ import { ExecutePane } from '../execute/ExecutePane';
 import { RuntimeStorage } from '../storage/RuntimeStorage';
 import { StorageGrid } from '../storage/StorageGrid';
 import { InstrumentHeader } from './InstrumentHeader';
+import { ChallengePane } from '../challenges/ChallengePane';
 import { useOwnerHues, useRelationHighlights } from './hooks';
 import { buildRelationIndex } from './relationIndex';
 import { resolveSelection } from './selectArtifact';
@@ -66,6 +67,8 @@ export function App() {
     initialSessionRef.current.session?.uiState ?? null,
   );
   const autoCompileRef = useRef(initialSessionRef.current.session !== null);
+  const challengeCompileRef = useRef(false);
+  const [activeChallengeId, setActiveChallengeId] = useState<string | null>(null);
   const [status, setStatus] = useState<CompilerStatus>('starting');
   const [settings, setSettings] = useState<CompileSettings>(() => {
     const env = initialSessionRef.current?.session?.environment;
@@ -212,6 +215,15 @@ export function App() {
     setErrorText(null);
     clientRef.current?.retry().catch((error: unknown) => setErrorText(String(error)));
   }
+
+  // A loaded challenge compiles automatically (same one-shot pattern).
+  useEffect(() => {
+    if (status === 'ready' && challengeCompileRef.current) {
+      challengeCompileRef.current = false;
+      void handleCompile();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, status]);
 
   // A shared session recompiles automatically once the worker is ready.
   useEffect(() => {
@@ -519,6 +531,17 @@ export function App() {
               />
             )}
           </section>
+
+          <ChallengePane
+            source={source}
+            result={result}
+            activeId={activeChallengeId}
+            onSelect={setActiveChallengeId}
+            onLoadChallenge={(sourceUtf8) => {
+              challengeCompileRef.current = true;
+              setSource(sourceUtf8);
+            }}
+          />
         </div>
       )}
 

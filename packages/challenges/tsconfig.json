@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist-types",
+    "types": ["node"]
+  },
+  "include": ["src"],
+  "references": [
+    { "path": "../domain/tsconfig.json" },
+    { "path": "../executor/tsconfig.json" },
+    { "path": "../semantics/tsconfig.json" },
+    { "path": "../compiler/tsconfig.json" }
+  ]
+}

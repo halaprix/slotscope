@@ -130,6 +130,40 @@
   padding: 2px 6px;
 }
 
+.ss-onboarding {
+  background: var(--ss-color-surface);
+  color: var(--ss-color-fg);
+  border: 1px solid var(--ss-color-border-strong);
+  border-radius: var(--ss-radius);
+  padding: var(--ss-space-4);
+  max-width: 34rem;
+}
+
+.ss-onboarding::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.ss-onboarding h2 {
+  margin: var(--ss-space-2) 0;
+}
+
+.ss-onboarding p {
+  color: var(--ss-color-label);
+}
+
+.ss-onboarding-controls {
+  display: flex;
+  gap: var(--ss-space-2);
+  margin-top: var(--ss-space-3);
+}
+
+.ss-empty-hint {
+  font-family: var(--ss-font-mono);
+  font-size: var(--ss-font-size-micro);
+  color: var(--ss-color-fg-muted);
+  margin: var(--ss-space-2) var(--ss-space-3);
+}
+
 .ss-import-label {
   display: inline-flex;
   align-items: center;

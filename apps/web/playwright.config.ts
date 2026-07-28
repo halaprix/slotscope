@@ -7,6 +7,9 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4173',
     trace: 'retain-on-failure',
+    // Suites start past the first-run tour; onboarding.spec.ts opts out to
+    // test the pristine path explicitly.
+    storageState: './e2e/onboarding-state.json',
   },
   webServer: {
     command: 'pnpm build && pnpm exec vite preview --port 4173 --strictPort',

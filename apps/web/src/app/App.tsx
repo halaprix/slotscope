@@ -33,6 +33,7 @@ import { RuntimeStorage } from '../storage/RuntimeStorage';
 import { StorageGrid } from '../storage/StorageGrid';
 import { InstrumentHeader } from './InstrumentHeader';
 import { ChallengePane } from '../challenges/ChallengePane';
+import { OnboardingTour } from '../onboarding/OnboardingTour';
 import { useOwnerHues, useRelationHighlights } from './hooks';
 import { buildRelationIndex } from './relationIndex';
 import { resolveSelection } from './selectArtifact';
@@ -367,6 +368,7 @@ export function App() {
 
   return (
     <main data-effective-motion={effective}>
+      <OnboardingTour />
       <InstrumentHeader
         status={status}
         settings={settings}
@@ -431,6 +433,13 @@ export function App() {
           </>
         )}
       </div>
+
+      {result === null && (
+        <p className="ss-empty-hint" data-testid="empty-hint">
+          Compile to light the instrument: the storage grid, execution, sharing, and challenges all
+          appear from real compiler output.
+        </p>
+      )}
 
       {result !== null && (
         <div className="ss-lower">

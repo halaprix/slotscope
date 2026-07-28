@@ -10,6 +10,7 @@ import type {
   ExecutionStep,
   ExecutorAdapter,
 } from '@slotscope/domain';
+import { strip0x, toWordHex } from './hex.ts';
 import { analyzeCapture } from './observations.ts';
 import { MAX_CAPTURED_STEPS, encodeTrace, type CapturedStep } from './trace.ts';
 
@@ -17,14 +18,6 @@ import { MAX_CAPTURED_STEPS, encodeTrace, type CapturedStep } from './trace.ts';
 export const DEPLOYER_ADDRESS_HEX = '0000000000000000000000000000000000001001';
 
 const GAS_LIMIT = 30_000_000n;
-
-function strip0x(hex: string): string {
-  return hex.startsWith('0x') ? hex.slice(2) : hex;
-}
-
-function word(value: bigint): string {
-  return value.toString(16).padStart(64, '0');
-}
 
 interface StepEvent {
   pc: number;
@@ -121,7 +114,7 @@ export class EthereumJsExecutor implements ExecutorAdapter {
         }
         captured.push({
           step,
-          stackHex: event.stack.map(word),
+          stackHex: event.stack.map(toWordHex),
           memoryHex: strip0x(bytesToHex(event.memory)),
           storageWrites,
           transientWrites,
@@ -129,13 +122,13 @@ export class EthereumJsExecutor implements ExecutorAdapter {
         const top = event.stack.length - 1;
         if (event.opcode.name === 'SSTORE' && top >= 1) {
           pendingStorage = {
-            slotHex: word(event.stack[top]!),
-            valueHex: word(event.stack[top - 1]!),
+            slotHex: toWordHex(event.stack[top]!),
+            valueHex: toWordHex(event.stack[top - 1]!),
           };
         } else if (event.opcode.name === 'TSTORE' && top >= 1) {
           pendingTransient = {
-            slotHex: word(event.stack[top]!),
-            valueHex: word(event.stack[top - 1]!),
+            slotHex: toWordHex(event.stack[top]!),
+            valueHex: toWordHex(event.stack[top - 1]!),
           };
         }
       }

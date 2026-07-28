@@ -1,63 +1,18 @@
+import { fakeWorkerFactory } from '@slotscope/lifecycle/testing';
 import { describe, expect, it } from 'vitest';
-import { CompilerClient, type WorkerLike } from './client.ts';
+import { CompilerClient } from './client.ts';
 import type { WorkerRequest, WorkerResponse } from './protocol.ts';
 
 const LONG_VERSION = '0.8.36+commit.8a079791.Emscripten.clang';
 
-class FakeWorker implements WorkerLike {
-  requests: WorkerRequest[] = [];
-  terminated = false;
-  #messageListeners: ((event: { data: WorkerResponse }) => void)[] = [];
-  #errorListeners: ((event: { message?: string }) => void)[] = [];
-
-  postMessage(message: WorkerRequest): void {
-    this.requests.push(message);
-  }
-
-  terminate(): void {
-    this.terminated = true;
-  }
-
-  addEventListener(type: 'message' | 'error', listener: (event: never) => void): void {
-    if (type === 'message') {
-      this.#messageListeners.push(listener as (event: { data: WorkerResponse }) => void);
-    } else {
-      this.#errorListeners.push(listener as (event: { message?: string }) => void);
-    }
-  }
-
-  emit(message: WorkerResponse): void {
-    for (const listener of this.#messageListeners) listener({ data: message });
-  }
-
-  emitReady(): void {
-    this.emit({ kind: 'ready', longVersion: LONG_VERSION });
-  }
-
-  emitError(message: string): void {
-    for (const listener of this.#errorListeners) listener({ message });
-  }
-}
-
-/** Factory that records every worker it creates. */
-function factory(): { workers: FakeWorker[]; create: () => WorkerLike } {
-  const workers: FakeWorker[] = [];
-  return {
-    workers,
-    create: () => {
-      const worker = new FakeWorker();
-      workers.push(worker);
-      return worker;
-    },
-  };
-}
+const factory = fakeWorkerFactory<WorkerRequest, WorkerResponse>;
 
 describe('cancellation', () => {
   it('is a no-op before any job is dispatched', async () => {
     const { workers, create } = factory();
     const client = new CompilerClient(create);
     const ready = client.start();
-    workers[0]?.emitReady();
+    workers[0]?.emit({ kind: 'ready', longVersion: LONG_VERSION });
     await ready;
     expect(client.cancel()).toBeNull();
     expect(client.status).toBe('ready');
@@ -68,7 +23,7 @@ describe('cancellation', () => {
     const { workers, create } = factory();
     const client = new CompilerClient(create);
     const ready = client.start();
-    workers[0]?.emitReady();
+    workers[0]?.emit({ kind: 'ready', longVersion: LONG_VERSION });
     await ready;
 
     const statuses: string[] = [];
@@ -81,7 +36,7 @@ describe('cancellation', () => {
     expect(workers[0]?.terminated).toBe(true);
     expect(statuses).toContain('replacing');
 
-    workers[1]?.emitReady();
+    workers[1]?.emit({ kind: 'ready', longVersion: LONG_VERSION });
     await expect(replacementReady).resolves.toBe(LONG_VERSION);
     expect(client.status).toBe('ready');
 
@@ -96,7 +51,7 @@ describe('cancellation', () => {
     const { workers, create } = factory();
     const client = new CompilerClient(create);
     const ready = client.start();
-    workers[0]?.emitReady();
+    workers[0]?.emit({ kind: 'ready', longVersion: LONG_VERSION });
     await ready;
 
     const job = client.compile('contract Racer {}');
@@ -108,7 +63,7 @@ describe('cancellation', () => {
     workers[0]?.emit({ kind: 'result', jobId: 1, outputJson: '{"contracts":{"stale":{}}}' });
     expect(client.status).toBe('replacing');
 
-    workers[1]?.emitReady();
+    workers[1]?.emit({ kind: 'ready', longVersion: LONG_VERSION });
     await replacementReady;
     const second = client.compile('contract Fresh {}');
     workers[1]?.emit({ kind: 'result', jobId: 2, outputJson: '{"contracts":{}}' });
@@ -121,7 +76,7 @@ describe('crash recovery', () => {
     const { workers, create } = factory();
     const client = new CompilerClient(create);
     const ready = client.start();
-    workers[0]?.emitReady();
+    workers[0]?.emit({ kind: 'ready', longVersion: LONG_VERSION });
     await ready;
 
     const job = client.compile('contract Boom {}');
@@ -129,7 +84,7 @@ describe('crash recovery', () => {
     await expect(job).rejects.toMatchObject({ code: 'worker-error' });
     expect(client.status).toBe('replacing');
 
-    workers[1]?.emitReady();
+    workers[1]?.emit({ kind: 'ready', longVersion: LONG_VERSION });
     expect(client.status).toBe('ready');
     const second = client.compile('contract A {}');
     workers[1]?.emit({ kind: 'result', jobId: 2, outputJson: '{"contracts":{}}' });
@@ -141,13 +96,13 @@ describe('crash recovery', () => {
     const { workers, create } = factory();
     const client = new CompilerClient(create);
     const ready = client.start();
-    workers[0]?.emitReady();
+    workers[0]?.emit({ kind: 'ready', longVersion: LONG_VERSION });
     await ready;
 
     const first = client.compile('contract Boom {}');
     workers[0]?.emitError('crash one');
     await expect(first).rejects.toMatchObject({ code: 'worker-error' });
-    workers[1]?.emitReady();
+    workers[1]?.emit({ kind: 'ready', longVersion: LONG_VERSION });
 
     const second = client.compile('contract Boom {}');
     workers[1]?.emitError('crash two');
@@ -162,13 +117,13 @@ describe('crash recovery', () => {
     const { workers, create } = factory();
     const client = new CompilerClient(create);
     const ready = client.start();
-    workers[0]?.emitReady();
+    workers[0]?.emit({ kind: 'ready', longVersion: LONG_VERSION });
     await ready;
 
     const first = client.compile('contract Boom {}');
     workers[0]?.emitError('crash one');
     await expect(first).rejects.toMatchObject({ code: 'worker-error' });
-    workers[1]?.emitReady();
+    workers[1]?.emit({ kind: 'ready', longVersion: LONG_VERSION });
 
     const healthy = client.compile('contract A {}');
     workers[1]?.emit({ kind: 'result', jobId: 2, outputJson: '{"contracts":{}}' });
@@ -185,20 +140,20 @@ describe('crash recovery', () => {
     const { workers, create } = factory();
     const client = new CompilerClient(create);
     const ready = client.start();
-    workers[0]?.emitReady();
+    workers[0]?.emit({ kind: 'ready', longVersion: LONG_VERSION });
     await ready;
 
     const first = client.compile('x');
     workers[0]?.emitError('crash one');
     await expect(first).rejects.toMatchObject({ code: 'worker-error' });
-    workers[1]?.emitReady();
+    workers[1]?.emit({ kind: 'ready', longVersion: LONG_VERSION });
     const second = client.compile('x');
     workers[1]?.emitError('crash two');
     await expect(second).rejects.toMatchObject({ code: 'worker-error' });
     expect(client.status).toBe('failed');
 
     const retried = client.retry();
-    workers[2]?.emitReady();
+    workers[2]?.emit({ kind: 'ready', longVersion: LONG_VERSION });
     await expect(retried).resolves.toBe(LONG_VERSION);
     expect(client.status).toBe('ready');
 
@@ -211,7 +166,7 @@ describe('crash recovery', () => {
     const { workers, create } = factory();
     const client = new CompilerClient(create);
     const ready = client.start();
-    workers[0]?.emitReady();
+    workers[0]?.emit({ kind: 'ready', longVersion: LONG_VERSION });
     await ready;
 
     const job = client.compile('x');

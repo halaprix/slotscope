@@ -1,6 +1,7 @@
-import solc from 'solc';
 import { describe, expect, it } from 'vitest';
 import { createCancunExecutor } from './ethereumjs-adapter.ts';
+import { toWordHex as word } from './hex.ts';
+import { compileCreationBytecode } from './testing.ts';
 import { renderSlotExpr } from './observations.ts';
 import { selectorHex } from './abi.ts';
 
@@ -27,31 +28,11 @@ contract Exprs {
 }
 `;
 
-function compileExprs(): string {
-  const output = JSON.parse(
-    solc.compile(
-      JSON.stringify({
-        language: 'Solidity',
-        sources: { 'Main.sol': { content: EXPRS_SOURCE } },
-        settings: {
-          evmVersion: 'cancun',
-          optimizer: { enabled: false },
-          viaIR: false,
-          outputSelection: { '*': { Exprs: ['evm.bytecode.object'] } },
-        },
-      }),
-    ),
-  ) as { contracts: Record<string, Record<string, { evm: { bytecode: { object: string } } }>> };
-  return output.contracts['Main.sol']!['Exprs']!.evm.bytecode.object;
-}
-
-function word(n: bigint): string {
-  return n.toString(16).padStart(64, '0');
-}
-
 async function deployed() {
   const executor = createCancunExecutor();
-  const result = await executor.deploy({ creationBytecodeHex: compileExprs() });
+  const result = await executor.deploy({
+    creationBytecodeHex: compileCreationBytecode(EXPRS_SOURCE, 'Exprs'),
+  });
   expect(result.success).toBe(true);
   return { executor, address: result.createdAddressHex! };
 }

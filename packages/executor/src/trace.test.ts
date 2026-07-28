@@ -1,32 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import fc from 'fast-check';
-import solc from 'solc';
 import { describe, expect, it } from 'vitest';
+import { selectorHex } from './abi.ts';
 import { createCancunExecutor } from './ethereumjs-adapter.ts';
+import { fixtureCreationBytecode as creationBytecode } from './testing.ts';
 import { encodeTrace, replayToCursor, type CapturedStep } from './trace.ts';
-
-const fixturesRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures');
-
-function creationBytecode(): string {
-  const source = readFileSync(join(fixturesRoot, 'contracts', 'PackedInheritance.sol'), 'utf8');
-  const output = JSON.parse(
-    solc.compile(
-      JSON.stringify({
-        language: 'Solidity',
-        sources: { 'Main.sol': { content: source } },
-        settings: {
-          evmVersion: 'cancun',
-          optimizer: { enabled: false },
-          viaIR: false,
-          outputSelection: { '*': { PackedInheritance: ['evm.bytecode.object'] } },
-        },
-      }),
-    ),
-  ) as { contracts: Record<string, Record<string, { evm: { bytecode: { object: string } } }>> };
-  return output.contracts['Main.sol']!['PackedInheritance']!.evm.bytecode.object;
-}
 
 /** Direct (non-encoded) reference: rebuild full state at a cursor from scratch. */
 function synthCapture(
@@ -106,7 +83,10 @@ describe('encodeTrace + replayToCursor on a real execution (X2)', () => {
     // bump-like mutation is not in the fixture; the constructor itself does
     // not SSTORE, so assert overlay emptiness end-to-end instead.
     const result = await executor.call(
-      { toHex: deployed.createdAddressHex!, dataHex: 'be4f7ab1' + '5'.padStart(64, '0') },
+      {
+        toHex: deployed.createdAddressHex!,
+        dataHex: selectorHex('positionValue(uint128)') + '5'.padStart(64, '0'),
+      },
       { captureTrace: true },
     );
     const finalState = replayToCursor(result.trace!, result.trace!.stepCount - 1);

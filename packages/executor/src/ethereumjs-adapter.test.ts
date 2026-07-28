@@ -1,40 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import solc from 'solc';
 import { describe, expect, it } from 'vitest';
+import { selectorHex } from './abi.ts';
 import { createCancunExecutor } from './ethereumjs-adapter.ts';
-
-/**
- * keccak256('positionValue(uint128)')[0..4]. Independently confirmed by the
- * fixture's own dispatcher: the decoded deployed assembly contains
- * `PUSH4 0xbe4f7ab1` (see the golden extract).
- */
-const POSITION_VALUE_SELECTOR = 'be4f7ab1';
-
-const fixturesRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures');
-
-/** Compile the public fixture and return its creation bytecode (test input). */
-function creationBytecode(): string {
-  const source = readFileSync(join(fixturesRoot, 'contracts', 'PackedInheritance.sol'), 'utf8');
-  const output = JSON.parse(
-    solc.compile(
-      JSON.stringify({
-        language: 'Solidity',
-        sources: { 'Main.sol': { content: source } },
-        settings: {
-          evmVersion: 'cancun',
-          optimizer: { enabled: false },
-          viaIR: false,
-          outputSelection: { '*': { PackedInheritance: ['evm.bytecode.object'] } },
-        },
-      }),
-    ),
-  ) as {
-    contracts: Record<string, Record<string, { evm: { bytecode: { object: string } } }>>;
-  };
-  return output.contracts['Main.sol']!['PackedInheritance']!.evm.bytecode.object;
-}
+import { fixtureCreationBytecode as creationBytecode } from './testing.ts';
 
 describe('EthereumJS Cancun executor (X1)', () => {
   it('deploys the public fixture and calls positionValue with a recorded step stream', async () => {
@@ -49,7 +16,8 @@ describe('EthereumJS Cancun executor (X1)', () => {
     // positionValue(uint128) with candidate = 5; position.active is false in
     // fresh storage, so the branch returns baseAValue + baseBCounter = 0.
     const candidate = 5n;
-    const data = POSITION_VALUE_SELECTOR + candidate.toString(16).padStart(64, '0');
+    // Selector independently confirmed by PUSH4 0xbe4f7ab1 in the golden assembly.
+    const data = selectorHex('positionValue(uint128)') + candidate.toString(16).padStart(64, '0');
     const call = await executor.call({ toHex: deployed.createdAddressHex!, dataHex: data });
 
     expect(call.success).toBe(true);

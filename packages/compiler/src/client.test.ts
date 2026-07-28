@@ -1,42 +1,18 @@
+import { FakeWorker } from '@slotscope/lifecycle/testing';
 import { describe, expect, it } from 'vitest';
-import { CompileError, CompilerClient, type WorkerLike } from './client.ts';
+import { CompileError, CompilerClient } from './client.ts';
 import type { WorkerRequest, WorkerResponse } from './protocol.ts';
 
-class FakeWorker implements WorkerLike {
-  requests: WorkerRequest[] = [];
-  terminated = false;
-  #messageListeners: ((event: { data: WorkerResponse }) => void)[] = [];
-  #errorListeners: ((event: { message?: string }) => void)[] = [];
-
-  postMessage(message: WorkerRequest): void {
-    this.requests.push(message);
-  }
-
-  terminate(): void {
-    this.terminated = true;
-  }
-
-  addEventListener(type: 'message' | 'error', listener: never | ((event: never) => void)): void {
-    if (type === 'message') {
-      this.#messageListeners.push(listener as (event: { data: WorkerResponse }) => void);
-    } else {
-      this.#errorListeners.push(listener as (event: { message?: string }) => void);
-    }
-  }
-
-  emit(message: WorkerResponse): void {
-    for (const listener of this.#messageListeners) listener({ data: message });
-  }
-
-  emitError(message: string): void {
-    for (const listener of this.#errorListeners) listener({ message });
-  }
-}
+type CompilerFakeWorker = FakeWorker<WorkerRequest, WorkerResponse>;
 
 const LONG_VERSION = '0.8.36+commit.8a079791.Emscripten.clang';
 
-function startedClient(): { client: CompilerClient; worker: FakeWorker; ready: Promise<string> } {
-  const worker = new FakeWorker();
+function startedClient(): {
+  client: CompilerClient;
+  worker: CompilerFakeWorker;
+  ready: Promise<string>;
+} {
+  const worker: CompilerFakeWorker = new FakeWorker();
   const client = new CompilerClient(() => worker);
   const ready = client.start();
   return { client, worker, ready };

@@ -1,7 +1,11 @@
 import type { ExecutionResult } from '@slotscope/domain';
+import { fakeWorkerFactory, type FakeWorker } from '@slotscope/lifecycle/testing';
 import { describe, expect, it } from 'vitest';
-import { ExecutionClient, type ExecutionWorkerLike } from './execution-client.ts';
+import { ExecutionClient } from './execution-client.ts';
 import type { ExecutionWorkerRequest, ExecutionWorkerResponse } from './protocol.ts';
+
+type ExecFakeWorker = FakeWorker<ExecutionWorkerRequest, ExecutionWorkerResponse>;
+const factory = fakeWorkerFactory<ExecutionWorkerRequest, ExecutionWorkerResponse>;
 
 function fakeResult(overrides: Partial<ExecutionResult> = {}): ExecutionResult {
   return {
@@ -17,50 +21,7 @@ function fakeResult(overrides: Partial<ExecutionResult> = {}): ExecutionResult {
   };
 }
 
-class FakeWorker implements ExecutionWorkerLike {
-  requests: ExecutionWorkerRequest[] = [];
-  terminated = false;
-  #messageListeners: ((event: { data: ExecutionWorkerResponse }) => void)[] = [];
-  #errorListeners: ((event: { message?: string }) => void)[] = [];
-
-  postMessage(message: ExecutionWorkerRequest): void {
-    this.requests.push(message);
-  }
-
-  terminate(): void {
-    this.terminated = true;
-  }
-
-  addEventListener(type: 'message' | 'error', listener: (event: never) => void): void {
-    if (type === 'message') {
-      this.#messageListeners.push(listener as (event: { data: ExecutionWorkerResponse }) => void);
-    } else {
-      this.#errorListeners.push(listener as (event: { message?: string }) => void);
-    }
-  }
-
-  emit(message: ExecutionWorkerResponse): void {
-    for (const listener of this.#messageListeners) listener({ data: message });
-  }
-
-  emitError(message: string): void {
-    for (const listener of this.#errorListeners) listener({ message });
-  }
-}
-
-function factory(): { workers: FakeWorker[]; create: () => ExecutionWorkerLike } {
-  const workers: FakeWorker[] = [];
-  return {
-    workers,
-    create: () => {
-      const worker = new FakeWorker();
-      workers.push(worker);
-      return worker;
-    },
-  };
-}
-
-async function readyClient(): Promise<{ client: ExecutionClient; workers: FakeWorker[] }> {
+async function readyClient(): Promise<{ client: ExecutionClient; workers: ExecFakeWorker[] }> {
   const { workers, create } = factory();
   const client = new ExecutionClient(create);
   const ready = client.start();

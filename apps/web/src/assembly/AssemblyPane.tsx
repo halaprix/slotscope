@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ContractArtifact } from '@slotscope/domain';
 import { INSTRUCTION_DISPLAY_LIMIT } from './limits';
 
@@ -8,6 +8,8 @@ export interface AssemblyPaneProps {
   unavailableReason: string;
   /** Instruction indexes related to the current source cursor/hover. */
   relatedIndexes: ReadonlySet<number>;
+  /** Instruction under the trace cursor while scrubbing (X7). */
+  traceIndex?: number | null;
   pinnedIndex: number | null;
   onHoverInstruction: (index: number | null) => void;
   onTogglePin: (index: number) => void;
@@ -27,11 +29,21 @@ export function AssemblyPane({
   artifact,
   unavailableReason,
   relatedIndexes,
+  traceIndex = null,
   pinnedIndex,
   onHoverInstruction,
   onTogglePin,
 }: AssemblyPaneProps) {
   const listRef = useRef<HTMLOListElement | null>(null);
+
+  // Follow the trace cursor; block:nearest keeps this an instant reposition,
+  // never a smooth animation (reduced-motion equivalence holds).
+  useEffect(() => {
+    if (traceIndex === null) return;
+    listRef.current
+      ?.querySelector(`[data-instruction-index="${traceIndex}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [traceIndex]);
 
   if (artifact === null || !artifact.deployable) {
     return (
@@ -76,11 +88,12 @@ export function AssemblyPane({
             : 'No Solidity source range';
           const isPinned = pinnedIndex === instruction.index;
           const isRelated = relatedIndexes.has(instruction.index);
+          const isTrace = traceIndex === instruction.index;
           return (
             <li key={instruction.index}>
               <button
                 type="button"
-                className={`ss-emphasis${isRelated ? ' is-related' : ''}${isPinned ? ' is-pinned' : ''}`}
+                className={`ss-emphasis${isRelated ? ' is-related' : ''}${isPinned ? ' is-pinned' : ''}${isTrace ? ' is-trace' : ''}`}
                 data-instruction-index={instruction.index}
                 aria-pressed={isPinned}
                 onMouseEnter={() => onHoverInstruction(instruction.index)}

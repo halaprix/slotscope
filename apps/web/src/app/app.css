@@ -834,3 +834,10 @@ input[readonly] {
   font-family: var(--ss-font-mono);
   font-size: 0.62rem;
 }
+
+/* Trace cursor row: the instruction currently under the scrubber. */
+[data-testid='assembly-list'] button.is-trace {
+  background: var(--ss-color-accent-surface);
+  border-color: var(--ss-color-accent);
+  border-style: dashed;
+}

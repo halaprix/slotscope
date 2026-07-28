@@ -71,6 +71,7 @@ export function App() {
   const [cursorByte, setCursorByte] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [solveTimeMs, setSolveTimeMs] = useState<number | null>(null);
+  const [tracePc, setTracePc] = useState<number | null>(null);
 
   useEffect(() => {
     const client = createCompilerClient(() => new CompilerWorker());
@@ -271,11 +272,28 @@ export function App() {
     }
   }
 
+  // The trace cursor (X7): call traces execute the selected artifact's
+  // deployed code, so the cursor PC maps directly to a decoded instruction.
+  const traceInstruction =
+    tracePc !== null && selected !== null
+      ? (selected.instructions.find((instruction) => instruction.pc === tracePc) ?? null)
+      : null;
+
   // Pin takes precedence over hover; both are transient view state and never
   // mutate the compiled model.
   const editorHighlights: SourceHighlight[] = [];
   const relatedIndexes = new Set<number>();
   if (relationIndex !== null) {
+    if (traceInstruction !== null) {
+      const range = relationIndex.byInstruction.get(traceInstruction.index);
+      if (range !== undefined) {
+        editorHighlights.push({
+          byteStart: range.byteStart,
+          byteLength: range.byteLength,
+          kind: 'hover',
+        });
+      }
+    }
     if (cursorByte !== null) {
       const range = innermostRangeAt(relationIndex, cursorByte);
       if (range !== null) {
@@ -353,6 +371,7 @@ export function App() {
               artifact={selected}
               unavailableReason="No deployable contract artifact exists for this compilation; assembly is unavailable."
               relatedIndexes={relatedIndexes}
+              traceIndex={traceInstruction?.index ?? null}
               pinnedIndex={pinnedIndex}
               onHoverInstruction={setHoverIndex}
               onTogglePin={togglePin}
@@ -414,7 +433,7 @@ export function App() {
             )}
           </section>
 
-          <ExecutePane artifact={selected} />
+          <ExecutePane artifact={selected} onTraceCursorPc={setTracePc} />
 
           <section aria-label="Share" className="ss-pane">
             <h2>Share</h2>

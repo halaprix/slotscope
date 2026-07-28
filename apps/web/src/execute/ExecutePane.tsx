@@ -50,7 +50,15 @@ function abiFunctions(artifact: ContractArtifact): AbiFunction[] {
  * worker; aborting replaces the worker generation, which by design drops the
  * deployed state — the pane says so and offers redeploy.
  */
-export function ExecutePane({ artifact }: { artifact: ContractArtifact | null }) {
+export function ExecutePane({
+  artifact,
+  onTraceCursorPc,
+}: {
+  artifact: ContractArtifact | null;
+  /** PC of the trace cursor step (call traces run the deployed code of the
+   *  selected artifact, so PCs align with its decoded instructions). */
+  onTraceCursorPc?: (pc: number | null) => void;
+}) {
   const clientRef = useRef<ExecutionClient | null>(null);
   const [status, setStatus] = useState<ExecutionStatus>('starting');
   const [address, setAddress] = useState<string | null>(null);
@@ -65,6 +73,12 @@ export function ExecutePane({ artifact }: { artifact: ContractArtifact | null })
     returnDataHex: string;
   } | null>(null);
   const [cursor, setCursor] = useState(0);
+
+  useEffect(() => {
+    onTraceCursorPc?.(trace !== null ? (trace.encoded.steps[cursor]?.pc ?? null) : null);
+    return () => onTraceCursorPc?.(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trace, cursor]);
 
   useEffect(() => {
     const client = createExecutionClient(() => new ExecutionWorker());

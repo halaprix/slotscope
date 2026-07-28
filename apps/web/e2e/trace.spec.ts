@@ -70,6 +70,22 @@ test('step modes navigate the timeline by keyboard (X6)', async ({ page }) => {
   expect(await facts.textContent()).toBe(last);
 });
 
+test('scrubbing synchronizes assembly and source with the cursor (X7)', async ({ page }) => {
+  await callPositionValue(page);
+
+  await page.getByRole('button', { name: 'Jump to start' }).click();
+  // Step 0 executes PC 0x0000 of the deployed code: the first assembly row.
+  const traceRow = page.locator('[data-testid="assembly-list"] button.is-trace');
+  await expect(traceRow).toHaveCount(1);
+  await expect(traceRow).toHaveAttribute('data-instruction-index', '0');
+  // Its source range is highlighted in the editor.
+  await expect(page.locator('.ss-relation-hover').first()).toBeVisible();
+
+  // Moving the cursor moves the highlight to the new PC's row.
+  await page.getByRole('button', { name: 'Step in' }).click();
+  await expect(traceRow).toHaveAttribute('data-instruction-index', '1');
+});
+
 test('replayed state is consistent while scrubbing back and forth', async ({ page }) => {
   await callPositionValue(page);
   const facts = page.locator('[data-testid="trace-cursor-facts"]');

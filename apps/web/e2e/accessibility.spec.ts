@@ -62,6 +62,37 @@ test('DOM, ARIA, and text are identical in full and reduced motion', async ({ pa
   expect(reducedMotion).toEqual(fullMotion);
 });
 
+test('the latch moment uses the motion tokens and collapses under reduce', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  await expect(page.locator('[role="status"]')).toHaveAttribute('data-status', 'ready', {
+    timeout: 60_000,
+  });
+  await page.getByRole('button', { name: 'Compile' }).click();
+  const assembly = page.getByRole('region', { name: 'Assembly' });
+  await expect(assembly).toBeVisible({ timeout: 60_000 });
+  const full = await assembly.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { name: style.animationName, duration: style.animationDuration };
+  });
+  expect(full.name).toBe('ss-latch');
+  expect(parseFloat(full.duration)).toBeCloseTo(0.13);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await expect(page.locator('[role="status"]')).toHaveAttribute('data-status', 'ready', {
+    timeout: 60_000,
+  });
+  await page.getByRole('button', { name: 'Compile' }).click();
+  await expect(assembly).toBeVisible({ timeout: 60_000 });
+  const reduced = await assembly.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { duration: style.animationDuration, opacity: style.opacity };
+  });
+  expect(reduced.duration).toBe('0s');
+  expect(reduced.opacity).toBe('1'); // identical final state, instantly
+});
+
 test('keyboard focus is visible on every control', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('[role="status"]')).toHaveAttribute('data-status', 'ready', {

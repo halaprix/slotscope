@@ -345,7 +345,10 @@ export function App() {
 
         {result !== null && (
           <>
+            {/* Remount per compile: the panes "latch in" like a scope trigger
+                (the one orchestrated moment; 0ms under reduced motion). */}
             <AssemblyPane
+              key={`asm-${result.jobId}`}
               artifact={selected}
               unavailableReason="No deployable contract artifact exists for this compilation; assembly is unavailable."
               relatedIndexes={relatedIndexes}
@@ -354,6 +357,7 @@ export function App() {
               onTogglePin={togglePin}
             />
             <StorageGrid
+              key={`sto-${result.jobId}`}
               artifact={selected}
               declaringContracts={result.declaringContracts}
               ownerSuffixByContract={ownerSuffixByContract}

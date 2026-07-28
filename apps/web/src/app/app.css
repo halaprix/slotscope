@@ -235,6 +235,43 @@ main > [role='alert'] {
   padding: 0 14px 14px;
 }
 
+/* The latch: the one orchestrated moment. Panes settle in like a scope
+   trigger; `both` fill means the final state is identical when the motion
+   tokens collapse to 0ms under reduced motion. */
+@keyframes ss-latch {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ss-workbench [aria-label='Assembly'] {
+  animation: ss-latch var(--ss-dur-latch) var(--ss-ease) both;
+}
+
+.ss-workbench [aria-label='Storage'] {
+  animation: ss-latch var(--ss-dur-latch) var(--ss-ease) both;
+  animation-delay: var(--ss-dur-step);
+}
+
+/* Graphite form controls (the rule applies to every control). */
+select,
+input[type='text'],
+input:not([type]),
+input[readonly] {
+  font-family: var(--ss-font-mono);
+  font-size: var(--ss-font-size-small);
+  color: var(--ss-color-fg);
+  background: #211e1a;
+  border: 1px solid #4d4433;
+  border-radius: var(--ss-radius);
+  padding: 6px 8px;
+}
+
 /* ===== Address rail: one treatment for lines, PCs, and slots ===== */
 .cm-editor {
   font-family: var(--ss-font-mono);

@@ -162,6 +162,16 @@ button:disabled {
   cursor: default;
 }
 
+/* ===== Chassis: on wide screens the app locks to the viewport like an
+   instrument face — the workbench row absorbs all free height and every
+   pane scrolls internally. Narrow/stacked layouts keep document flow. ===== */
+main {
+  flex: 1;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
 /* ===== Workbench: three instrument panes ===== */
 .ss-workbench {
   display: grid;
@@ -169,11 +179,73 @@ button:disabled {
   gap: 1px;
   background: var(--ss-color-border-strong);
   border-bottom: 1px solid var(--ss-color-border-strong);
+  flex: 1;
+  min-height: 0;
 }
 
 .ss-pane {
   background: var(--ss-color-surface);
   min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+[data-testid='source-editor'] {
+  min-height: 0;
+  display: flex;
+}
+
+[data-testid='source-editor'] .cm-editor {
+  flex: 1;
+  min-width: 0;
+}
+
+[data-testid='source-editor'] .cm-scroller {
+  overflow: auto;
+}
+
+/* Viewport lock: only when the three panes sit side by side. The lock lives
+   on #root — main is a flex item whose height must come from flex layout. */
+@media (min-width: 75rem) {
+  #root {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  main {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .ss-workbench {
+    overflow: hidden;
+  }
+
+  .ss-workbench > *,
+  .ss-workbench [aria-label='Assembly'],
+  .ss-workbench [aria-label='Storage'] {
+    overflow-y: auto;
+  }
+
+  [data-testid='source-editor'] {
+    flex: 1;
+  }
+
+  [data-testid='source-editor'] .cm-editor {
+    height: 100%;
+  }
+
+  .ss-workbench [data-testid='assembly-list'] {
+    max-height: none;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .ss-lower {
+    flex: none;
+  }
 }
 
 .ss-pane-head {
@@ -232,7 +304,14 @@ main > [role='alert'] {
 [aria-label='Storage'] {
   background: var(--ss-color-surface);
   min-width: 0;
+  min-height: 0;
   padding: 0 14px 14px;
+  display: flex;
+  flex-direction: column;
+}
+
+[aria-label='Storage'] .storage-grid {
+  flex: none;
 }
 
 /* The latch: the one orchestrated moment. Panes settle in like a scope

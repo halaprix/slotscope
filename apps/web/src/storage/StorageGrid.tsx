@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import type { ContractArtifact, StorageValueCell } from '@slotscope/domain';
+import type { ContractArtifact } from '@slotscope/domain';
 import { LayoutDecodeError, decodeStorageLayout } from '@slotscope/layout';
 import { buildRows, type RowSegment } from './buildRows';
 

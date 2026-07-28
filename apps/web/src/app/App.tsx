@@ -34,6 +34,7 @@ import { StorageGrid } from '../storage/StorageGrid';
 import { InstrumentHeader } from './InstrumentHeader';
 import { ChallengePane } from '../challenges/ChallengePane';
 import { OnboardingTour } from '../onboarding/OnboardingTour';
+import { CommandPalette, type PaletteCommand } from '../palette/CommandPalette';
 import { useOwnerHues, useRelationHighlights } from './hooks';
 import { buildRelationIndex } from './relationIndex';
 import { resolveSelection } from './selectArtifact';
@@ -70,6 +71,7 @@ export function App() {
   const autoCompileRef = useRef(initialSessionRef.current.session !== null);
   const challengeCompileRef = useRef(false);
   const [activeChallengeId, setActiveChallengeId] = useState<string | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [status, setStatus] = useState<CompilerStatus>('starting');
   const [settings, setSettings] = useState<CompileSettings>(() => {
     const env = initialSessionRef.current?.session?.environment;
@@ -318,6 +320,24 @@ export function App() {
   // One contract, one hue — shared by the editor spine and the storage grid.
   const { ownerSuffixByContract, ownerSpans } = useOwnerHues(result);
 
+  // Global shortcuts: Ctrl/Cmd+K palette, Ctrl/Cmd+Enter compile.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((current) => !current);
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && status === 'ready') {
+        event.preventDefault();
+        void handleCompile();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+    // handleCompile reads current state when invoked.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
+
   // Escape clears the pin from anywhere.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -365,6 +385,72 @@ export function App() {
     hoverIndex,
     pinnedIndex,
   });
+
+  const focusSection = (label: string) => () => {
+    const section = document.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+    if (section === null) return;
+    section.tabIndex = -1;
+    section.scrollIntoView({ block: 'nearest' });
+    section.focus();
+  };
+
+  const paletteCommands: PaletteCommand[] = [
+    {
+      id: 'compile',
+      label: 'Compile',
+      hint: 'Ctrl/⌘⏎',
+      enabled: status === 'ready',
+      run: () => void handleCompile(),
+    },
+    {
+      id: 'share',
+      label: 'Copy share link',
+      enabled: shareSize !== null && shareSize <= URL_BUDGET_CHARS,
+      run: handleShare,
+    },
+    {
+      id: 'export',
+      label: 'Export .slotscope.json',
+      enabled: result !== null,
+      run: handleExportFile,
+    },
+    {
+      id: 'focus-editor',
+      label: 'Focus: source editor',
+      enabled: true,
+      run: () => document.querySelector<HTMLElement>('.cm-content')?.focus(),
+    },
+    {
+      id: 'focus-assembly',
+      label: 'Focus: assembly pane',
+      enabled: result !== null,
+      run: focusSection('Assembly'),
+    },
+    {
+      id: 'focus-storage',
+      label: 'Focus: storage grid',
+      enabled: result !== null,
+      run: focusSection('Storage'),
+    },
+    {
+      id: 'focus-execute',
+      label: 'Focus: execute pane',
+      enabled: result !== null,
+      run: focusSection('Execute'),
+    },
+    {
+      id: 'focus-challenges',
+      label: 'Focus: challenges',
+      enabled: result !== null,
+      run: focusSection('Challenges'),
+    },
+    {
+      id: 'motion',
+      label: overrideReduce ? 'Motion: allow animation' : 'Motion: reduce',
+      enabled: true,
+      run: () => setOverrideReduce(!overrideReduce),
+    },
+  ];
 
   return (
     <main data-effective-motion={effective}>
@@ -553,6 +639,12 @@ export function App() {
           />
         </div>
       )}
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        commands={paletteCommands}
+      />
 
       <p aria-live="polite" data-testid="relation-announcement" className="visually-hidden-live">
         {announcement}

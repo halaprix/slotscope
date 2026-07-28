@@ -130,6 +130,54 @@
   padding: 2px 6px;
 }
 
+.ss-palette {
+  background: var(--ss-color-surface);
+  color: var(--ss-color-fg);
+  border: 1px solid var(--ss-color-border-strong);
+  border-radius: var(--ss-radius);
+  padding: var(--ss-space-2);
+  width: min(90vw, 30rem);
+}
+
+.ss-palette::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.ss-palette input {
+  width: 100%;
+  font-family: var(--ss-font-mono);
+  font-size: var(--ss-font-size-small);
+  color: var(--ss-color-fg);
+  background: var(--ss-color-chip-bg);
+  border: 1px solid var(--ss-color-chip-border);
+  border-radius: var(--ss-radius);
+  padding: 8px 10px;
+}
+
+.ss-palette-list {
+  display: grid;
+  gap: 2px;
+  margin-top: var(--ss-space-2);
+}
+
+.ss-palette-list button {
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+}
+
+.ss-palette-hint {
+  color: var(--ss-color-fg-muted);
+  font-size: var(--ss-font-size-micro);
+}
+
+.ss-palette-footer {
+  font-family: var(--ss-font-mono);
+  font-size: var(--ss-font-size-micro);
+  color: var(--ss-color-fg-muted);
+  margin: var(--ss-space-2) 0 0;
+}
+
 .ss-onboarding {
   background: var(--ss-color-surface);
   color: var(--ss-color-fg);

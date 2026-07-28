@@ -16,7 +16,6 @@ import {
 import type { CapturedStep } from './trace.ts';
 
 const UNKNOWN: SlotExpr = { kind: 'unknown' };
-const WORD_CHARS = 64;
 
 function constExpr(valueHex: string): SlotExpr {
   return { kind: 'const', valueHex };

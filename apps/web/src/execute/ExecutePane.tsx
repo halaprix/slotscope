@@ -1,5 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import type { ContractArtifact, EncodedTrace, TraceObservations } from '@slotscope/domain';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  ContractArtifact,
+  EncodedTrace,
+  SemanticResolution,
+  TraceObservations,
+} from '@slotscope/domain';
+import { resolveAccesses } from '@slotscope/semantics';
 import {
   ExecutionError,
   createExecutionClient,
@@ -53,11 +59,14 @@ function abiFunctions(artifact: ContractArtifact): AbiFunction[] {
 export function ExecutePane({
   artifact,
   onTraceCursorPc,
+  onResolutions,
 }: {
   artifact: ContractArtifact | null;
   /** PC of the trace cursor step (call traces run the deployed code of the
    *  selected artifact, so PCs align with its decoded instructions). */
   onTraceCursorPc?: (pc: number | null) => void;
+  /** Semantic resolutions of the current trace (for the runtime storage group). */
+  onResolutions?: (resolutions: readonly SemanticResolution[]) => void;
 }) {
   const clientRef = useRef<ExecutionClient | null>(null);
   const [status, setStatus] = useState<ExecutionStatus>('starting');
@@ -74,6 +83,21 @@ export function ExecutePane({
     observations: TraceObservations | null;
   } | null>(null);
   const [cursor, setCursor] = useState(0);
+
+  // Layer 3: pure naming over the frozen trace observations.
+  const resolutions = useMemo(
+    () =>
+      trace !== null && trace.observations !== null && artifact !== null
+        ? resolveAccesses(trace.observations, artifact.storageLayout)
+        : [],
+    [trace, artifact],
+  );
+
+  useEffect(() => {
+    onResolutions?.(resolutions);
+    return () => onResolutions?.([]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolutions]);
 
   useEffect(() => {
     onTraceCursorPc?.(trace !== null ? (trace.encoded.steps[cursor]?.pc ?? null) : null);
@@ -274,6 +298,7 @@ export function ExecutePane({
           calldataHex={trace.calldataHex}
           returnDataHex={trace.returnDataHex}
           observations={trace.observations}
+          resolutions={resolutions}
           cursor={cursor}
           onCursor={setCursor}
         />

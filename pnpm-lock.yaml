@@ -95,6 +95,9 @@ importers:
       '@slotscope/layout':
         specifier: workspace:*
         version: link:../../packages/layout
+      '@slotscope/semantics':
+        specifier: workspace:*
+        version: link:../../packages/semantics
       '@slotscope/session':
         specifier: workspace:*
         version: link:../../packages/session

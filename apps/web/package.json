@@ -25,6 +25,7 @@
     "@slotscope/executor": "workspace:*",
     "@slotscope/fixtures": "workspace:*",
     "@slotscope/layout": "workspace:*",
+    "@slotscope/semantics": "workspace:*",
     "@slotscope/session": "workspace:*",
     "@slotscope/ui": "workspace:*",
     "react": "19.2.8",

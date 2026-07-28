@@ -28,6 +28,9 @@
     },
     {
       "path": "../../packages/executor/tsconfig.json"
+    },
+    {
+      "path": "../../packages/semantics/tsconfig.json"
     }
   ]
 }

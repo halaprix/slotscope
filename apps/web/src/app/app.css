@@ -875,3 +875,126 @@ input[readonly] {
   padding: var(--ss-space-1) var(--ss-space-2);
   margin: 0 0 var(--ss-space-2);
 }
+
+/* ===== Semantic resolutions (v0.5) ===== */
+.ss-obs-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ss-space-2);
+  flex-wrap: wrap;
+}
+
+.ss-obs-head > button {
+  flex: none;
+}
+
+.ss-status-pill {
+  font-family: var(--ss-font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.1em;
+  border: 1px solid;
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.ss-status-pill.is-exact {
+  color: var(--ss-color-owner-b);
+  border-color: var(--ss-color-owner-b);
+}
+
+.ss-status-pill.is-inferred {
+  color: var(--ss-color-warning);
+  border-color: var(--ss-color-warning);
+}
+
+.ss-status-pill.is-unresolved {
+  color: var(--ss-color-fg-muted);
+  border-color: var(--ss-color-border-strong);
+}
+
+.ss-obs-label {
+  font-size: 0.7rem;
+  overflow-wrap: anywhere;
+}
+
+.ss-migration-badge {
+  font-family: var(--ss-font-mono);
+  font-size: 0.6rem;
+  color: var(--ss-color-pin);
+  border: 1px dashed var(--ss-color-pin);
+  border-radius: var(--ss-radius);
+  padding: 1px 6px;
+}
+
+.ss-obs-details {
+  margin: 2px 0 6px 3.9rem;
+  font-size: 0.7rem;
+}
+
+.ss-obs-details summary {
+  cursor: pointer;
+  color: var(--ss-color-fg-muted);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ss-obs-cost {
+  color: var(--ss-color-warning);
+  font-family: var(--ss-font-mono);
+  font-size: 0.64rem;
+  margin: 4px 0;
+}
+
+.ss-obs-values {
+  list-style: none;
+  margin: 4px 0;
+  padding: 0;
+}
+
+.ss-keccak-flow {
+  list-style: none;
+  margin: 4px 0;
+  padding: 4px 6px;
+  border-left: 2px solid var(--ss-color-border-strong);
+  font-family: var(--ss-font-mono);
+  font-size: 0.64rem;
+  color: var(--ss-color-label);
+}
+
+.ss-flow-tick {
+  color: var(--ss-color-faint);
+}
+
+.ss-flow-collapsed {
+  color: var(--ss-color-fg-muted);
+  font-style: italic;
+}
+
+.ss-bytediff {
+  margin-top: 4px;
+}
+
+.ss-bytediff-row {
+  display: block;
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+  color: var(--ss-color-fg-muted);
+}
+
+.ss-bytediff-row .is-changed-old {
+  color: var(--ss-color-error);
+  text-decoration: line-through;
+}
+
+.ss-bytediff-row .is-changed-new {
+  color: var(--ss-color-accent);
+  font-weight: 600;
+}
+
+.ss-transient-note {
+  color: var(--ss-color-fg-muted);
+  text-transform: none;
+  letter-spacing: 0;
+}

@@ -447,9 +447,13 @@ main {
   }
 
   .ss-workbench {
+    /* Fixed flex-basis: the instrument face always fits one screen and its
+       panes scroll internally; `1 0 auto` grew the row to the tallest
+       pane's full content, killing internal scroll. Pre-compile the grow
+       still fills the viewport; with lower panes present the basis holds. */
     overflow: hidden;
-    flex: 1 0 auto;
-    min-height: 62dvh;
+    flex: 1 0 66dvh;
+    min-height: 0;
   }
 
   .ss-workbench > *,
@@ -714,6 +718,9 @@ input[readonly] {
   display: grid;
   grid-template-columns: 6rem repeat(32, minmax(1.25rem, 1fr));
   min-width: 46rem;
+}
+
+.storage-ruler {
   border-bottom: var(--ss-border);
 }
 
@@ -794,7 +801,7 @@ input[readonly] {
 }
 
 .ruler-tick.is-major {
-  color: var(--ss-color-fg-muted);
+  color: var(--ss-color-label);
   border-left-color: var(--ss-color-border-strong);
 }
 
@@ -805,25 +812,85 @@ input[readonly] {
 .storage-caption {
   font-size: 0.75rem;
   line-height: 1.5;
-  color: var(--ss-color-fg-muted);
+  color: var(--ss-color-label);
   max-width: 60ch;
 }
 
 .storage-cell {
   border: 1px solid var(--ss-color-border);
-  min-height: 2.4rem;
+  min-height: 1.9rem;
   padding: 3px 5px;
   font-size: var(--ss-font-size-small);
   overflow: hidden;
+  display: flex;
+  align-items: center;
 }
 
 .storage-cell-text {
   font-family: var(--ss-font-mono);
   white-space: nowrap;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
   overflow: hidden;
+}
+
+/* The record: readable per-slot field list under each band (design v2 —
+   "the band is the map; the list under each band is the record"). */
+.storage-record {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  padding: 6px 8px 9px 6.5rem;
+  min-width: 46rem;
+  border-bottom: var(--ss-border);
+}
+
+.storage-record-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--ss-color-border-strong);
+  background: var(--ss-color-hatch-b);
+  padding: 3px 7px;
+  font-family: var(--ss-font-mono);
+}
+
+.storage-record-chip {
+  font-size: 0.56rem;
+  letter-spacing: var(--ss-tracking-pill);
+  border: 1px solid currentColor;
+  padding: 1px 4px;
+}
+
+.storage-record-chip.owner-a {
+  color: var(--ss-color-owner-a);
+  background: var(--ss-color-owner-a-surface);
+}
+
+.storage-record-chip.owner-b {
+  color: var(--ss-color-owner-b);
+  background: var(--ss-color-owner-b-surface);
+}
+
+.storage-record-chip.owner-c {
+  color: var(--ss-color-owner-c);
+  background: var(--ss-color-owner-c-surface);
+}
+
+.storage-record-name {
+  font-size: var(--ss-font-size-micro);
+  color: var(--ss-color-fg);
+}
+
+.storage-record-bytes {
+  font-size: 0.62rem;
+  color: var(--ss-color-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.storage-record-type {
+  font-size: 0.62rem;
+  color: var(--ss-color-fg-muted);
 }
 
 .storage-cell-name {
@@ -1149,19 +1216,47 @@ input[readonly] {
   padding: 1px 7px;
 }
 
+/* Resolution is carried by border TREATMENT and a mark, never hue alone
+   (design v2): solid =, dashed ≈, dotted ? — legible without color. */
 .ss-status-pill.is-exact {
   color: var(--ss-color-owner-b);
   border-color: var(--ss-color-owner-b);
+  border-style: solid;
+}
+
+.ss-status-pill.is-exact::before {
+  content: '= ';
 }
 
 .ss-status-pill.is-inferred {
   color: var(--ss-color-warning);
   border-color: var(--ss-color-warning);
+  border-style: dashed;
+}
+
+.ss-status-pill.is-inferred::before {
+  content: '≈ ';
 }
 
 .ss-status-pill.is-unresolved {
   color: var(--ss-color-fg-muted);
   border-color: var(--ss-color-border-strong);
+  border-style: dotted;
+}
+
+.ss-status-pill.is-unresolved::before {
+  content: '? ';
+}
+
+.ss-res-legend {
+  display: inline-flex;
+  gap: var(--ss-space-2);
+  margin-left: var(--ss-space-2);
+  font-weight: 400;
+}
+
+.ss-res-legend .ss-status-pill {
+  text-transform: none;
 }
 
 .ss-obs-label {

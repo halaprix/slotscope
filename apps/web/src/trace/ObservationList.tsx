@@ -24,7 +24,14 @@ export function ObservationList({
   const resolutionByStep = new Map(resolutions.map((r) => [r.stepIndex, r]));
   return (
     <div data-testid="trace-observations">
-      <h3>Storage accesses ({observations.storage.length})</h3>
+      <h3>
+        Storage accesses ({observations.storage.length})
+        <span className="ss-res-legend" data-testid="resolution-legend">
+          <span className="ss-status-pill is-exact">exact</span>
+          <span className="ss-status-pill is-inferred">inferred</span>
+          <span className="ss-status-pill is-unresolved">unresolved</span>
+        </span>
+      </h3>
       <ol>
         {observations.storage.map((access, index) => {
           const resolution = resolutionByStep.get(access.stepIndex);

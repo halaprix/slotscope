@@ -32,7 +32,9 @@ test('storage writes carry semantic labels, Exact chips, costs, and byte diffs (
   await expect(observations).toBeVisible({ timeout: 60_000 });
 
   // Both writes resolve to the same mapping label with an Exact chip.
-  await expect(observations.locator('.ss-status-pill.is-exact').first()).toHaveText('EXACT');
+  await expect(observations.locator('li.ss-obs .ss-status-pill.is-exact').first()).toHaveText(
+    'EXACT',
+  );
   await expect(observations.locator('.ss-obs-label').first()).toHaveText('m[5]');
 
   const rows = observations.locator('li.ss-obs');

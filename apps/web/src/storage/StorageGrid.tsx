@@ -214,98 +214,126 @@ export function StorageGrid({
         </div>
         {decoded.rows.map((row, rowIndex) => {
           const isSlotPinned = pinnedSlot === row.slot.toString();
+          // MSB-first: the record reads in the same direction as the band.
+          const recordCells = row.segments
+            .filter((segment) => segment.kind === 'value')
+            .map((segment) => (segment as Extract<RowSegment, { kind: 'value' }>).cell)
+            .sort((a, b) => b.byteOffset - a.byteOffset);
           return (
-            <div
-              role="row"
-              key={row.slot.toString()}
-              className={`storage-row${isSlotPinned ? ' is-slot-pinned' : ''}`}
-            >
-              <div role="rowheader" className="storage-slot-label">
-                <span className="storage-slot-number">slot {row.slot.toString()}</span>
-                <button
-                  type="button"
-                  className="storage-slot-pin"
-                  aria-pressed={isSlotPinned}
-                  aria-label={`Pin slot ${row.slot.toString()}`}
-                  onClick={() => setPinnedSlot(isSlotPinned ? null : row.slot.toString())}
-                >
-                  {isSlotPinned ? 'PINNED' : 'PIN'}
-                </button>
-              </div>
-              {row.segments.map((segment, cellIndex) => {
-                const isFocused = focusPos[0] === rowIndex && focusPos[1] === cellIndex;
-                // Explicit gridRow: segments arrive in ascending byte order but
-                // render right-to-left, so auto-placement would wrap them.
-                const style =
-                  segment.kind === 'value'
-                    ? {
-                        gridColumn: gridColumn(segment.cell.byteOffset, segment.cell.byteLength),
-                        gridRow: 1,
-                      }
-                    : {
-                        gridColumn: gridColumn(
-                          segment.fromByte,
-                          segment.toByte - segment.fromByte + 1,
-                        ),
-                        gridRow: 1,
-                      };
-                const cls =
-                  segment.kind === 'value'
-                    ? `storage-cell ss-emphasis ${
-                        segment.cell.declaringContract !== null
-                          ? (ownerClass.get(segment.cell.declaringContract) ?? '')
-                          : ''
-                      }`
-                    : 'storage-cell storage-gap';
-                return (
-                  <div
-                    role="gridcell"
-                    key={cellIndex}
-                    data-grid-pos={`${rowIndex}:${cellIndex}`}
-                    tabIndex={isFocused ? 0 : -1}
-                    className={cls}
-                    style={style}
-                    aria-label={segmentAria(segment, row.slot)}
-                    onFocus={() => {
-                      setFocusPos([rowIndex, cellIndex]);
-                      openDetails(segment, row.slot);
-                    }}
-                    onClick={() => {
-                      setFocusPos([rowIndex, cellIndex]);
-                      openDetails(segment, row.slot);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        openDetails(segment, row.slot);
-                      }
-                    }}
+            <div key={row.slot.toString()} role="rowgroup" className="storage-slot-group">
+              <div role="row" className={`storage-row${isSlotPinned ? ' is-slot-pinned' : ''}`}>
+                <div role="rowheader" className="storage-slot-label">
+                  <span className="storage-slot-number">slot {row.slot.toString()}</span>
+                  <button
+                    type="button"
+                    className="storage-slot-pin"
+                    aria-pressed={isSlotPinned}
+                    aria-label={`Pin slot ${row.slot.toString()}`}
+                    onClick={() => setPinnedSlot(isSlotPinned ? null : row.slot.toString())}
                   >
-                    {segment.kind === 'value' ? (
-                      <span className="storage-cell-text">
-                        <span className="storage-cell-name">{segment.cell.path}</span>
-                        <span className="storage-cell-meta">
-                          {segment.cell.declaringContract !== null
-                            ? `${ownerChipText(segment.cell.declaringContract)} · `
-                            : ''}
-                          {segment.cell.typeLabel} · {segment.cell.byteLength} B
+                    {isSlotPinned ? 'PINNED' : 'PIN'}
+                  </button>
+                </div>
+                {row.segments.map((segment, cellIndex) => {
+                  const isFocused = focusPos[0] === rowIndex && focusPos[1] === cellIndex;
+                  // Explicit gridRow: segments arrive in ascending byte order but
+                  // render right-to-left, so auto-placement would wrap them.
+                  const style =
+                    segment.kind === 'value'
+                      ? {
+                          gridColumn: gridColumn(segment.cell.byteOffset, segment.cell.byteLength),
+                          gridRow: 1,
+                        }
+                      : {
+                          gridColumn: gridColumn(
+                            segment.fromByte,
+                            segment.toByte - segment.fromByte + 1,
+                          ),
+                          gridRow: 1,
+                        };
+                  const cls =
+                    segment.kind === 'value'
+                      ? `storage-cell ss-emphasis ${
+                          segment.cell.declaringContract !== null
+                            ? (ownerClass.get(segment.cell.declaringContract) ?? '')
+                            : ''
+                        }`
+                      : 'storage-cell storage-gap';
+                  return (
+                    <div
+                      role="gridcell"
+                      key={cellIndex}
+                      data-grid-pos={`${rowIndex}:${cellIndex}`}
+                      tabIndex={isFocused ? 0 : -1}
+                      className={cls}
+                      style={style}
+                      title={segmentAria(segment, row.slot)}
+                      aria-label={segmentAria(segment, row.slot)}
+                      onFocus={() => {
+                        setFocusPos([rowIndex, cellIndex]);
+                        openDetails(segment, row.slot);
+                      }}
+                      onClick={() => {
+                        setFocusPos([rowIndex, cellIndex]);
+                        openDetails(segment, row.slot);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          openDetails(segment, row.slot);
+                        }
+                      }}
+                    >
+                      {segment.kind === 'value' ? (
+                        <span className="storage-cell-text">
+                          {/* The band is the map: only wide cells carry text;
+                            the record list below is the readable carrier. */}
+                          {segment.cell.byteLength >= 8 && (
+                            <span className="storage-cell-name">{segment.cell.path}</span>
+                          )}
                         </span>
+                      ) : (
+                        <span aria-hidden="true" className="storage-cell-text">
+                          {segment.toByte - segment.fromByte + 1 > 5 && (
+                            <span className="storage-cell-meta">
+                              {segment.toByte - segment.fromByte + 1 > 5
+                                ? `${segment.toByte - segment.fromByte + 1} B free`
+                                : ''}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              {/* The record: the readable carrier for every field in the band.
+                Purely visual — the cells above already speak the same facts
+                to assistive tech, so this stays out of the a11y tree. */}
+              {recordCells.length > 0 && (
+                <div className="storage-record" aria-hidden="true" data-testid="storage-record">
+                  {recordCells.map((cell, index) => (
+                    <span key={index} className="storage-record-item">
+                      {cell.declaringContract !== null && (
+                        <span
+                          className={`storage-record-chip ${
+                            ownerClass.get(cell.declaringContract) ?? ''
+                          }`}
+                        >
+                          {ownerChipText(cell.declaringContract)}
+                        </span>
+                      )}
+                      <span className="storage-record-name">{cell.path}</span>
+                      <span className="storage-record-bytes">
+                        {cell.byteLength === 1
+                          ? `[${cell.byteOffset}]`
+                          : `[${cell.byteOffset + cell.byteLength - 1}:${cell.byteOffset}]`}
                       </span>
-                    ) : (
-                      <span aria-hidden="true" className="storage-cell-text">
-                        {segment.toByte - segment.fromByte + 1 > 3 && (
-                          <span className="storage-cell-meta">
-                            free{' '}
-                            {segment.toByte - segment.fromByte + 1 > 5
-                              ? `· ${segment.toByte - segment.fromByte + 1} B`
-                              : ''}
-                          </span>
-                        )}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
+                      <span className="storage-record-type">{cell.typeLabel}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           );
         })}

@@ -100,6 +100,7 @@ export function useExecutionSession({
   const [trace, setTrace] = useState<TraceBundle | null>(null);
   const [cursor, setCursor] = useState(0);
   const [callLog, setCallLog] = useState<SessionCall[]>([]);
+  const [callCount, setCallCount] = useState(0);
   const replayRunningRef = useRef(false);
 
   // Layer 3: pure naming over the frozen trace observations. Only outer-
@@ -208,6 +209,7 @@ export function useExecutionSession({
         setAddress(result.createdAddressHex);
         setDeployedArtifactId(artifact.id);
         setCallLog([]);
+        setCallCount(0);
         return result.createdAddressHex;
       }
       setErrorText(`Deployment reverted: ${result.errorMessage ?? 'unknown error'}`);
@@ -253,6 +255,7 @@ export function useExecutionSession({
       if (result.success) {
         setCallLog((log) => [...log, { fn: functionSignature(fn), args: values }]);
       }
+      setCallCount((count) => count + 1);
       setOutcome({
         fnName: fn.name,
         success: result.success,
@@ -310,6 +313,7 @@ export function useExecutionSession({
     setCursor,
     resolutions,
     callLog,
+    callCount,
     handleDeploy,
     handleCall,
     handleAbort,

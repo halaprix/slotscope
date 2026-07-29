@@ -1509,7 +1509,8 @@ input[readonly] {
 }
 
 .ss-obs-cold {
-  color: var(--ss-color-pin);
+  /* Cold/warm is already text; pin cyan is reserved for pinned state. */
+  color: var(--ss-color-label);
 }
 
 .ss-obs-warm {
@@ -1551,8 +1552,8 @@ input[readonly] {
 /* Resolution is carried by border TREATMENT and a mark, never hue alone
    (design v2): solid =, dashed ≈, dotted ? — legible without color. */
 .ss-status-pill.is-exact {
-  color: var(--ss-color-owner-b);
-  border-color: var(--ss-color-owner-b);
+  color: var(--ss-color-res-fg);
+  border-color: var(--ss-color-res-border);
   border-style: solid;
 }
 

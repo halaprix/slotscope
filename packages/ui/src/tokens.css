@@ -76,6 +76,12 @@
   --ss-glow-accent-strong: rgba(240, 169, 60, 0.7);
   --ss-color-scrim: rgb(0 0 0 / 55%);
 
+  /* Resolution-status tier (neutral by design: the border STYLE and the
+     = / ≈ / ? mark carry the status — owner hues stay identity-only and
+     pin cyan stays pin-only). */
+  --ss-color-res-fg: #d5cec1;
+  --ss-color-res-border: #6a6152;
+
   /* Spacing */
   --ss-space-1: 0.25rem;
   --ss-space-2: 0.5rem;

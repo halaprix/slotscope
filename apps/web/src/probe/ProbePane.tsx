@@ -42,7 +42,7 @@ export function ProbePane({
   ownerClass: ReadonlyMap<string, string>;
   ownerChipText: (contract: string) => string;
 }) {
-  const { trace, cursor, setCursor, resolutions, outcome, callLog } = session;
+  const { trace, cursor, setCursor, resolutions, outcome, callCount } = session;
   const effectiveMode: ProbeMode = trace === null ? 'storage' : mode;
   const boundedCursor =
     trace === null ? 0 : Math.min(Math.max(cursor, 0), trace.encoded.stepCount - 1);
@@ -89,7 +89,7 @@ export function ProbePane({
         </div>
         {outcome !== null && (
           <span className="ss-pane-meta">
-            CALL #{Math.max(callLog.length, 1)} · {outcome.fnName}()
+            CALL #{Math.max(callCount, 1)} · {outcome.fnName}()
           </span>
         )}
       </div>

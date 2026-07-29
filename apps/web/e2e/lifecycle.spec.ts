@@ -46,9 +46,10 @@ test('cancel during a long compile recovers to ready and compiles again', async 
   // The compiler subsystem is reusable: the public fixture compiles after.
   await page.locator('.cm-content').fill(fixtureSource);
   await page.getByRole('button', { name: 'Compile' }).click();
-  await expect(page.getByRole('region', { name: 'Contracts' })).toContainText(
+  await expect(page.getByRole('combobox', { name: 'Contract' })).toContainText(
     'Main.sol:PackedInheritance',
     { timeout: 60_000 },
   );
+  await page.getByRole('button', { name: 'DIAG · 0' }).click();
   await expect(page.getByRole('region', { name: 'Diagnostics' })).toContainText('No diagnostics.');
 });

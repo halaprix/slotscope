@@ -19,6 +19,7 @@ async function callPositionValue(page: Page) {
 
 test('the trace pane shows machine state at the cursor (X5)', async ({ page }) => {
   await callPositionValue(page);
+  await page.getByRole('tab', { name: 'State' }).click();
 
   const facts = page.locator('[data-testid="trace-cursor-facts"]');
   // Lands on the final step with the run-level return data visible.
@@ -120,6 +121,7 @@ test('storage observations show cold/warm and keccak provenance (X8)', async ({ 
 
 test('replayed state is consistent while scrubbing back and forth', async ({ page }) => {
   await callPositionValue(page);
+  await page.getByRole('tab', { name: 'State' }).click();
   const facts = page.locator('[data-testid="trace-cursor-facts"]');
 
   await page.getByLabel('Trace cursor').fill('20');

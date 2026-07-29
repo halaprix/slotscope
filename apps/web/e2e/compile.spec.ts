@@ -41,10 +41,12 @@ test('compiles the public fixture twice with a responsive main thread', async ({
   });
 
   await page.getByRole('button', { name: 'Compile' }).click();
-  await expect(page.getByRole('region', { name: 'Contracts' })).toContainText(
+  await expect(page.getByRole('combobox', { name: 'Contract' })).toContainText(
     'Main.sol:PackedInheritance',
     { timeout: 60_000 },
   );
+  // A clean compile keeps the diagnostics strip closed; opening it says so.
+  await page.getByRole('button', { name: 'DIAG · 0' }).click();
   await expect(page.getByRole('region', { name: 'Diagnostics' })).toContainText('No diagnostics.');
 
   const maxGap = await page.evaluate(() => Math.max(...window.__frameGaps.slice(1)));
@@ -52,7 +54,7 @@ test('compiles the public fixture twice with a responsive main thread', async ({
 
   // Second compile must reuse the same worker generation.
   await page.getByRole('button', { name: 'Compile' }).click();
-  await expect(page.getByRole('region', { name: 'Contracts' })).toContainText(
+  await expect(page.getByRole('combobox', { name: 'Contract' })).toContainText(
     'Main.sol:PackedInheritance',
     { timeout: 60_000 },
   );
@@ -83,9 +85,8 @@ test('invalid source returns solc diagnostics and no artifacts', async ({ page }
   await page.locator('.cm-content').fill(invalidSource);
   await page.getByRole('button', { name: 'Compile' }).click();
 
+  // Errors auto-open the diagnostics strip; no artifacts means no picker.
   const diagnostics = page.getByRole('region', { name: 'Diagnostics' });
   await expect(diagnostics).toContainText('error 9574', { timeout: 60_000 });
-  await expect(page.getByRole('region', { name: 'Contracts' })).toContainText(
-    'No contract artifacts.',
-  );
+  await expect(page.getByRole('combobox', { name: 'Contract' })).toHaveCount(0);
 });

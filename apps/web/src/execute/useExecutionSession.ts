@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
-  LogObservation,
   ContractArtifact,
   EncodedTrace,
+  LogObservation,
   SemanticResolution,
   TraceObservations,
 } from '@slotscope/domain';
@@ -14,28 +14,16 @@ import {
   decodeOutputs,
   encodeCall,
   functionSignature,
-  isSupportedStaticType,
+  type AbiError,
   type AbiFunction,
   type DecodedValue,
   type ExecutionClient,
-  type AbiError,
   type ExecutionStatus,
   type RevertForensics,
 } from '@slotscope/executor';
 import ExecutionWorker from '@slotscope/executor/worker?worker';
-import { EventsPanel } from './EventsPanel';
-import { TracePane } from '../trace/TracePane';
 
-const STATUS_TEXT: Record<ExecutionStatus, string> = {
-  uninitialized: 'Starting executor…',
-  starting: 'Starting executor…',
-  ready: 'Ready',
-  executing: 'Executing…',
-  replacing: 'Aborting — replacing executor…',
-  failed: 'Executor failed',
-};
-
-interface CallOutcome {
+export interface CallOutcome {
   forensics: RevertForensics | null;
   fnName: string;
   success: boolean;
@@ -46,7 +34,20 @@ interface CallOutcome {
   errorMessage: string | null;
 }
 
-function abiFunctions(artifact: ContractArtifact): AbiFunction[] {
+export interface SessionCall {
+  fn: string;
+  args: string[];
+}
+
+export interface TraceBundle {
+  encoded: EncodedTrace;
+  calldataHex: string;
+  returnDataHex: string;
+  observations: TraceObservations | null;
+  logs: readonly LogObservation[];
+}
+
+export function abiFunctions(artifact: ContractArtifact): AbiFunction[] {
   return artifact.abi
     .filter((item) => item.type === 'function')
     .map((item) => ({
@@ -59,24 +60,25 @@ function abiFunctions(artifact: ContractArtifact): AbiFunction[] {
 }
 
 /**
- * Local deployment + ABI call forms (X4). Executions run in the execution
- * worker; aborting replaces the worker generation, which by design drops the
- * deployed state — the pane says so and offers redeploy.
+ * The execution session, lifted out of the old Execute pane so the Variant B
+ * layout can split its UI across the execute strip, the cockpit bar, and the
+ * probe pane. Behavior is unchanged: worker lifecycle, deploy/call/abort,
+ * Layer-3 resolution over the frozen observations, and restored-session
+ * replay all work exactly as before.
  */
-export interface SessionCall {
-  fn: string;
-  args: string[];
-}
-
-export function ExecutePane({
+export function useExecutionSession({
   artifact,
+  replay = null,
+  onReplayDone,
   onTraceCursorPc,
   onResolutions,
   onSessionFacts,
-  replay = null,
-  onReplayDone,
+  onCallCompleted,
 }: {
   artifact: ContractArtifact | null;
+  /** A restored session's call sequence to replay after deploy. */
+  replay?: { calls: SessionCall[]; cursor: number | null } | null;
+  onReplayDone?: () => void;
   /** PC of the trace cursor step (call traces run the deployed code of the
    *  selected artifact, so PCs align with its decoded instructions). */
   onTraceCursorPc?: (pc: number | null) => void;
@@ -84,9 +86,8 @@ export function ExecutePane({
   onResolutions?: (resolutions: readonly SemanticResolution[]) => void;
   /** Successful calls since deploy + trace cursor, for session sharing. */
   onSessionFacts?: (facts: { calls: SessionCall[]; cursor: number | null }) => void;
-  /** A restored session's call sequence to replay after deploy. */
-  replay?: { calls: SessionCall[]; cursor: number | null } | null;
-  onReplayDone?: () => void;
+  /** Fired when a traced call finishes (probe pane auto-enters Trace mode). */
+  onCallCompleted?: (success: boolean) => void;
 }) {
   const clientRef = useRef<ExecutionClient | null>(null);
   const [status, setStatus] = useState<ExecutionStatus>('starting');
@@ -96,13 +97,7 @@ export function ExecutePane({
   const [errorText, setErrorText] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [args, setArgs] = useState<Record<string, string>>({});
-  const [trace, setTrace] = useState<{
-    encoded: EncodedTrace;
-    calldataHex: string;
-    returnDataHex: string;
-    observations: TraceObservations | null;
-    logs: readonly LogObservation[];
-  } | null>(null);
+  const [trace, setTrace] = useState<TraceBundle | null>(null);
   const [cursor, setCursor] = useState(0);
   const [callLog, setCallLog] = useState<SessionCall[]>([]);
   const replayRunningRef = useRef(false);
@@ -198,15 +193,6 @@ export function ExecutePane({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replay, artifact, status]);
 
-  if (artifact === null || !artifact.deployable) {
-    return (
-      <section aria-label="Execute" className="ss-pane">
-        <h2>Execute</h2>
-        <p>Select a deployable contract to run it locally.</p>
-      </section>
-    );
-  }
-
   async function handleDeploy(): Promise<string | null> {
     const client = clientRef.current;
     if (client === null || artifact === null) return null;
@@ -284,6 +270,9 @@ export function ExecutePane({
         stepCount: result.steps.length,
         errorMessage: result.errorMessage,
       });
+      if (result.trace !== null && result.trace.stepCount > 0) {
+        onCallCompleted?.(result.success);
+      }
       return result.success;
     } catch (error) {
       if (error instanceof ExecutionError && error.code === 'cancelled') return false;
@@ -304,180 +293,26 @@ export function ExecutePane({
     }
   }
 
-  const functions = abiFunctions(artifact);
+  function handleRetry() {
+    void clientRef.current?.retry();
+  }
 
-  return (
-    <section aria-label="Execute" className="ss-pane">
-      <h2>Execute</h2>
-      <div className="ss-exec-controls">
-        <button type="button" onClick={() => void handleDeploy()} disabled={status !== 'ready'}>
-          Deploy locally
-        </button>
-        {status === 'executing' && (
-          <button type="button" onClick={handleAbort}>
-            Abort execution
-          </button>
-        )}
-        {status === 'failed' && (
-          <button type="button" onClick={() => void clientRef.current?.retry()}>
-            Retry executor
-          </button>
-        )}
-        <span aria-live="polite" data-exec-status={status} className="ss-exec-status">
-          {STATUS_TEXT[status]}
-          {status === 'executing' && progress > 0
-            ? ` — ${progress.toLocaleString('en-US')} steps`
-            : ''}
-        </span>
-      </div>
-
-      {address !== null && (
-        <p className="ss-exec-address">
-          Deployed at <code data-testid="deployed-address">0x{address}</code>
-          <small> (local worker state — Abort or recompile resets it)</small>
-        </p>
-      )}
-
-      {errorText !== null && <p role="alert">{errorText}</p>}
-
-      {address !== null && functions.length > 0 && (
-        <ul className="ss-exec-functions">
-          {functions.map((fn) => {
-            const unsupported = fn.inputs.find((input) => !isSupportedStaticType(input.type));
-            return (
-              <li key={fn.name + fn.inputs.map((i) => i.type).join(',')}>
-                <div className="ss-exec-fn">
-                  <code>
-                    {fn.name}({fn.inputs.map((input) => input.type).join(', ')})
-                  </code>
-                  {fn.inputs.map((input, index) => (
-                    <input
-                      key={index}
-                      aria-label={`${fn.name} argument ${input.name || index} (${input.type})`}
-                      placeholder={`${input.name || 'arg' + index}: ${input.type}`}
-                      size={18}
-                      disabled={unsupported !== undefined}
-                      value={args[`${fn.name}:${index}`] ?? ''}
-                      onChange={(event) =>
-                        setArgs((previous) => ({
-                          ...previous,
-                          [`${fn.name}:${index}`]: event.target.value,
-                        }))
-                      }
-                    />
-                  ))}
-                  {unsupported === undefined ? (
-                    <button
-                      type="button"
-                      onClick={() => void handleCall(fn)}
-                      disabled={status !== 'ready'}
-                    >
-                      Call
-                    </button>
-                  ) : (
-                    <small>{`type ${unsupported.type} not callable in v0.2`}</small>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      {trace !== null && (
-        <>
-          <TracePane
-            trace={trace.encoded}
-            calldataHex={trace.calldataHex}
-            returnDataHex={trace.returnDataHex}
-            observations={trace.observations}
-            resolutions={resolutions}
-            cursor={cursor}
-            onCursor={setCursor}
-          />
-          <EventsPanel logs={trace.logs} artifact={artifact} onJump={setCursor} />
-        </>
-      )}
-
-      {outcome !== null && (
-        <div data-testid="execution-outcome" className="ss-exec-outcome">
-          <p>
-            <code>{outcome.fnName}</code> {outcome.success ? 'succeeded' : 'reverted'} ·{' '}
-            {outcome.gasUsed.toLocaleString('en-US')} gas ·{' '}
-            {outcome.stepCount.toLocaleString('en-US')} steps
-          </p>
-          {outcome.success ? (
-            outcome.decoded.length > 0 ? (
-              <ul>
-                {outcome.decoded.map((value, index) => (
-                  <li key={index}>
-                    <code>
-                      {value.type}: <span className="ss-measured">{value.display}</span>
-                    </code>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>No return data.</p>
-            )
-          ) : (
-            <div data-testid="revert-forensics" className="ss-revert">
-              <p role="alert">{outcome.errorMessage}</p>
-              {outcome.forensics !== null && (
-                <>
-                  <p className="ss-revert-decoded">
-                    {outcome.forensics.kind === 'error-string' && (
-                      <>
-                        revert reason:{' '}
-                        <span className="ss-measured">&quot;{outcome.forensics.decoded}&quot;</span>
-                      </>
-                    )}
-                    {outcome.forensics.kind === 'panic' && (
-                      <span className="ss-measured">{outcome.forensics.decoded}</span>
-                    )}
-                    {outcome.forensics.kind === 'custom-error' && (
-                      <>
-                        <span className="ss-measured">{outcome.forensics.decoded}</span>
-                        {outcome.forensics.decoded?.startsWith('unknown') === true &&
-                          ' — not declared in this ABI; raw data below'}
-                      </>
-                    )}
-                    {outcome.forensics.kind === 'empty' && 'revert() with no returndata'}
-                    {outcome.forensics.kind === 'halt' &&
-                      `halted without REVERT: ${outcome.forensics.decoded ?? 'unknown cause'}`}
-                    {outcome.forensics.kind === 'raw' && 'unparseable returndata (raw below)'}
-                  </p>
-                  {(outcome.forensics.kind === 'custom-error' ||
-                    outcome.forensics.kind === 'raw') && (
-                    <code className="ss-trace-data">0x{outcome.forensics.returnDataHex}</code>
-                  )}
-                  {outcome.forensics.step !== null && (
-                    <p className="ss-revert-origin">
-                      at step #{outcome.forensics.step.stepIndex} ·{' '}
-                      <span className="ss-measured">{outcome.forensics.step.opcode}</span> · pc 0x
-                      {outcome.forensics.step.pc.toString(16).padStart(4, '0')} · frame depth{' '}
-                      {outcome.forensics.step.depth}
-                      {trace !== null &&
-                        outcome.forensics.step.stepIndex < trace.encoded.stepCount && (
-                          <>
-                            {' '}
-                            <button
-                              type="button"
-                              data-testid="jump-to-revert"
-                              onClick={() => setCursor(outcome.forensics!.step!.stepIndex)}
-                            >
-                              Jump to reverting step
-                            </button>
-                          </>
-                        )}
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-    </section>
-  );
+  return {
+    status,
+    progress,
+    address,
+    outcome,
+    errorText,
+    args,
+    setArgs,
+    trace,
+    cursor,
+    setCursor,
+    resolutions,
+    callLog,
+    handleDeploy,
+    handleCall,
+    handleAbort,
+    handleRetry,
+  };
 }

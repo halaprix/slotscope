@@ -30,7 +30,9 @@ test('axe: executed instrument with events, revert forensics, and challenges', a
   // Success path: events panel + share size + settings visible.
   await page.getByLabel('set argument v (uint256)').fill('5');
   await page.getByRole('button', { name: 'Call', exact: true }).click();
-  await expect(page.locator('[data-testid="events-panel"]')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('[data-testid="trace-pane"]')).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('tab', { name: /Events · 1/ }).click();
+  await expect(page.locator('[data-testid="events-panel"]')).toBeVisible();
   await expectClean(page, 'success path');
 
   // Revert path: forensics panel visible.

@@ -57,8 +57,15 @@ See `docs/architecture.md` and the ADRs in `docs/adr/`.
    message says what changed and why.
 3. Every commit must leave every gate green — there are no allowed-failure
    jobs and no retries for correctness or benchmark assertions.
-4. Deployments are a deliberate act: `vercel deploy --prebuilt --prod` ships
-   the locally gate-verified artifact. Git pushes never deploy.
+4. `master` is branch-protected: work happens on a branch, opens a PR, and
+   merges only once every required check (`quality`, `unit-fixtures`,
+   `build`, `browser`, `release-verify`) is green. No force-pushes, no
+   direct deletion, linear history only.
+5. Deployment is native: Vercel is connected to `master` and redeploys
+   production automatically on every merge (Build Command `pnpm build`,
+   Output Directory `apps/web/dist`). A manual
+   `vercel deploy --prebuilt --prod` is only for verifying a build locally
+   before it lands.
 
 ## Design system
 

@@ -164,17 +164,21 @@ human-only clean-profile demo gate (see `.agents/agent-relay/adapter.json`).
 
 ## Architecture Overview
 
-Static React/Vite app; all compilation is local (no application network
-requests). Full details: `docs/architecture.md`, ADRs in `docs/adr/`,
-honest cut-line in `docs/limitations-v0.1.md`.
+Static React/Vite app; all compilation and execution is local (no
+application network requests). Full details: `docs/architecture.md`, ADRs
+in `docs/adr/`, honest cut-line in `docs/limitations-v1.0.md`.
 
-- `packages/domain` — locked solc environment, immutable normalized models, UTF-8/UTF-16 index
-- `packages/compiler` — web-worker solc (exact version or fatal), instruction/source-map decoding, `normalize()`
+- `packages/domain` — locked solc environment, immutable normalized models, UTF-8/UTF-16 index, shared hex primitives
+- `packages/compiler` — web-worker solc (exact version or fatal), settings-aware Standard JSON, instruction/source-map decoding, `normalize()`
 - `packages/layout` — solc storageLayout → exact bigint slot/cell model
-- `packages/session` — share-URL schema v1 + bounded codec
+- `packages/executor` — in-browser EVM worker (EthereumJS, Cancun), keyframe/delta trace, revert/event decode
+- `packages/semantics` — Layer-3 resolver: keccak-chain grounding → exact/inferred/unresolved
+- `packages/lifecycle` — generic worker-lifecycle client shared by `compiler` and `executor`
+- `packages/session` — share-URL schema v1/v2 + bounded codec, `.slotscope.json`
+- `packages/challenges` — challenge schema, runtime-derived answer validator, progress store
 - `packages/ui` — design tokens, focus ring, reduced-motion contract
 - `packages/fixtures` — public fixture corpus, goldens, manifests, Forge cross-check
-- `apps/web` — composition: CodeMirror editor, assembly pane, storage grid, sharing
+- `apps/web` — composition: CodeMirror editor, assembly pane, probe pane, cockpit bar, execute strip, sharing
 
 ## Conventions & Patterns
 

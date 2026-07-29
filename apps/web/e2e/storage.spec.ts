@@ -127,3 +127,23 @@ test('axe scan passes in both motion modes', async ({ page }) => {
   const reduced = await new AxeBuilder({ page }).analyze();
   expect(reduced.violations).toEqual([]);
 });
+
+test('a mapping base slot explains itself honestly, with no stale version claim', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('[role="status"]')).toHaveAttribute('data-status', 'ready', {
+    timeout: 60_000,
+  });
+  await page
+    .locator('.cm-content')
+    .fill(
+      'pragma solidity 0.8.36;\ncontract M { uint256 a; mapping(bytes32 => address) internal klop; }',
+    );
+  await page.getByRole('button', { name: 'Compile' }).click();
+  const collapsed = page.locator('[data-testid="collapsed-spans"]');
+  await expect(collapsed).toBeVisible({ timeout: 60_000 });
+  await expect(collapsed).toContainText('klop (mapping(bytes32 => address)): base slot 1');
+  await expect(collapsed).toContainText('keccak-derived slots that exist only at runtime');
+  await expect(collapsed).not.toContainText('v0.1');
+});

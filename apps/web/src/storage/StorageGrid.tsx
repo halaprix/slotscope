@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import type { ContractArtifact } from '@slotscope/domain';
+import type { CollapsedStorageSpan, ContractArtifact } from '@slotscope/domain';
 import { LayoutDecodeError, decodeStorageLayout } from '@slotscope/layout';
 import { buildRows, type RowSegment } from './buildRows';
 
@@ -38,6 +38,28 @@ function gridColumn(byteOffset: number, byteLength: number): string {
 function ownerChipText(name: string): string {
   const capitals = name.replace(/[^A-Z0-9]/g, '');
   return (capitals.length >= 2 ? capitals : name.toUpperCase()).slice(0, 3);
+}
+
+/**
+ * Honest copy per collapsed reason. A reference type is not "unexpanded" —
+ * its entries live at keccak-derived slots that exist only at runtime; the
+ * static grid shows the declared base slot, and the trace names the rest.
+ */
+function collapsedReason(span: CollapsedStorageSpan): string {
+  if (span.reason === 'materialization-limit') {
+    return 'collapsed by the materialization guard (too many cells to render).';
+  }
+  if (span.reason === 'unsupported-length') {
+    return 'the declared array length could not be read from the layout.';
+  }
+  const label = span.typeLabel;
+  if (label.startsWith('mapping')) {
+    return 'entries live at keccak-derived slots that exist only at runtime — deploy and call a function that touches it, and the storage accesses under the trace will name each one.';
+  }
+  if (label.endsWith('[]') || label === 'bytes' || label === 'string') {
+    return 'the base slot holds only the length; the data lives at keccak-derived slots — run a call that touches it and the trace names them.';
+  }
+  return 'this encoding has no static per-slot expansion; runtime accesses are still named in the trace.';
 }
 
 export function StorageGrid({
@@ -301,12 +323,8 @@ export function StorageGrid({
           <ul>
             {decoded.collapsed.map((span) => (
               <li key={span.path}>
-                {span.path} ({span.typeLabel}): starts at slot {span.startSlot.toString()}, exactly{' '}
-                {span.numberOfBytes.toString()} bytes —{' '}
-                {span.reason === 'materialization-limit'
-                  ? 'collapsed by the materialization guard'
-                  : 'expansion unavailable in v0.1'}
-                .
+                {span.path} ({span.typeLabel}): base slot {span.startSlot.toString()} —{' '}
+                {collapsedReason(span)}
               </li>
             ))}
           </ul>

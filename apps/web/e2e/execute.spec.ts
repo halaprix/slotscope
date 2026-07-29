@@ -83,3 +83,40 @@ test('aborting a runaway execution leaves the executor reusable', async ({ page 
   await page.getByRole('button', { name: 'Deploy locally' }).click();
   await expect(page.locator('[data-testid="deployed-address"]')).toBeVisible({ timeout: 60_000 });
 });
+
+test('initialized storage values are visible immediately after deploy (constructor trace)', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('[role="status"]').first()).toHaveAttribute('data-status', 'ready', {
+    timeout: 60_000,
+  });
+  await page
+    .locator('.cm-content')
+    .fill(
+      'pragma solidity 0.8.36;\ncontract Init { uint256 public total = 42; bool public paused = true; uint256 public unset; }',
+    );
+  await page.getByRole('button', { name: 'Compile' }).click();
+  await expect(page.locator('[data-exec-status]')).toHaveAttribute('data-exec-status', 'ready', {
+    timeout: 60_000,
+  });
+  await page.getByRole('button', { name: 'Deploy locally' }).click();
+  await expect(page.locator('[data-testid="deployed-address"]')).toBeVisible({ timeout: 60_000 });
+
+  // No call has been made yet — this is purely the constructor's own writes.
+  const runtime = page.getByRole('region', { name: 'Runtime storage' });
+  await expect(runtime).toBeVisible({ timeout: 60_000 });
+  await expect(runtime).toContainText('from the constructor');
+  await expect(runtime).toContainText('total');
+  await expect(runtime).toContainText('42');
+  await expect(runtime).toContainText('paused');
+  await expect(runtime).toContainText('true');
+  // A zero-initialized variable needs no SSTORE (storage is zero by
+  // default) — the constructor trace honestly has nothing to say about it.
+  await expect(runtime).not.toContainText('unset');
+
+  // The trace tab is available too, honestly labeled as the constructor.
+  await page.getByRole('tab', { name: 'Trace' }).click();
+  await expect(page.getByText('DEPLOY · constructor')).toBeVisible();
+  await expect(page.locator('[data-testid="live-storage-strip"]')).toBeVisible();
+});

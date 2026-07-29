@@ -4,6 +4,51 @@ All notable changes to SlotScope. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 [roadmap](.resources/slotscope-final-scope-roadmap-v2.0.md) release plan.
 
+## [1.1.0] — 2026-07-29 · Cockpit workbench
+
+A post-launch UX pass: the full measure loop — compile → deploy → call →
+step the trace → read named accesses — now works on one screen at ≥75rem,
+and initialized storage values are visible the moment you deploy.
+
+### Added
+
+- **Variant B cockpit-bar workbench.** The three-pane face (Source ·
+  Assembly · the new Probe pane) drops to 56dvh to fund a full-width
+  cockpit bar (steppers, scrubber, cursor facts, outcome) and a slim
+  execute strip, both fixed height and visible in both probe modes. The
+  Probe pane switches between `Storage` and `Trace`; Trace auto-enters
+  when a call completes and auto-selects Forensics on a revert.
+- **Live storage strip.** Pinned above the trace detail tabs at every
+  cursor position: one mini 32-byte band per slot the call touched,
+  owner-hued static cells, hatched padding, and the bytes actually
+  written up to the cursor filled amber with a caption naming the slot,
+  the proven changed byte range (from the old→new diff — a first-touch
+  write honestly claims the whole word), the resolved label, and the new
+  value. Keccak-derived slots render as labeled derived bands.
+- **Initialized storage values are visible immediately after deploy.**
+  The constructor is an execution like any other: deploying now captures
+  its trace exactly like a call, so `Runtime storage` shows every
+  initializer's actual byte value the moment "Deploy locally" succeeds —
+  labeled "from the constructor" — with no source parsing or heuristics,
+  purely what the constructor measurably wrote. A zero-valued initializer
+  needs no `SSTORE` (storage is already zero) and honestly shows nothing.
+- Diagnostics and the contract picker dock into the Source pane header
+  (`DIAG · n` toggle, auto-opens on an error-severity diagnostic); the
+  share URL field is now permanently rendered at a fixed height, closing
+  a layout-shift.
+- Storage grid v2: the band is the map (cells carry text only when wide
+  enough), a per-slot record list beneath it names every field, and
+  resolution status is carried by border treatment and a mark
+  (`=`/`≈`/`?`) with a legend, never by hue.
+
+### Fixed
+
+- Two reserved-hue violations caught in design review: the `= exact`
+  pill wore the owner-b hue (read as ownership next to an owner-b chip)
+  and `COLD` access chips wore pin cyan (read as pinned). Both moved to
+  neutral tiers — status stays border-treatment-only, cyan stays
+  pin-only.
+
 ## [1.0.0] — 2026-07-29 · Launch
 
 The instrument becomes a complete public teaching product (roadmap v1.0).

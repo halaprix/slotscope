@@ -42,7 +42,7 @@ export function ProbePane({
   ownerClass: ReadonlyMap<string, string>;
   ownerChipText: (contract: string) => string;
 }) {
-  const { trace, cursor, setCursor, resolutions, outcome, callCount } = session;
+  const { trace, traceOrigin, cursor, setCursor, resolutions, outcome, callCount } = session;
   const effectiveMode: ProbeMode = trace === null ? 'storage' : mode;
   const boundedCursor =
     trace === null ? 0 : Math.min(Math.max(cursor, 0), trace.encoded.stepCount - 1);
@@ -92,6 +92,9 @@ export function ProbePane({
             CALL #{Math.max(callCount, 1)} · {outcome.fnName}()
           </span>
         )}
+        {outcome === null && traceOrigin === 'constructor' && (
+          <span className="ss-pane-meta">DEPLOY · constructor</span>
+        )}
       </div>
 
       {effectiveMode === 'storage' && (
@@ -102,7 +105,7 @@ export function ProbePane({
             declaringContracts={result.declaringContracts}
             ownerSuffixByContract={ownerSuffixByContract}
           />
-          <RuntimeStorage resolutions={resolutions} />
+          <RuntimeStorage resolutions={resolutions} origin={traceOrigin ?? 'call'} />
         </div>
       )}
 

@@ -86,9 +86,11 @@ async function main() {
       if (!contracts?.includes('Main.sol:PackedInheritance')) {
         fail('compiled result does not contain the expected fixture contract');
       }
-      const diagnostics = await page.locator('[aria-label="Diagnostics"]').textContent();
-      if (!diagnostics?.includes('No diagnostics.')) {
-        fail('fixture compile unexpectedly produced diagnostics');
+      // Variant B: diagnostics live behind the DIAG toggle in the source
+      // pane header; the count in its label is the assertion surface.
+      const diagToggle = await page.locator('.ss-diag-toggle').textContent();
+      if (!diagToggle?.includes('DIAG · 0')) {
+        fail(`fixture compile unexpectedly produced diagnostics (${diagToggle ?? 'no toggle'})`);
       }
 
       await page.waitForFunction(

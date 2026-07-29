@@ -101,7 +101,8 @@ test('nested mappings show the collapsed KeccakFlow and the runtime storage grou
   await expect(flow.locator('[data-depth="2"]').first()).toBeVisible();
   await expect(write.locator('[data-testid="keccak-flow-collapsed"]')).toContainText('collapsed');
 
-  // The Storage section gains the labeled runtime group.
+  // The runtime group lives in the probe pane's Storage mode.
+  await page.getByRole('tab', { name: 'Storage' }).click();
   const runtime = page.getByRole('region', { name: 'Runtime storage' });
   await expect(runtime).toBeVisible();
   await expect(runtime.locator('[data-testid="runtime-group"]')).toContainText('allowance');

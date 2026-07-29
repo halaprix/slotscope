@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { CollapsedStorageSpan, ContractArtifact } from '@slotscope/domain';
 import { LayoutDecodeError, decodeStorageLayout } from '@slotscope/layout';
 import { buildRows, type RowSegment } from './buildRows';
+import { ownerChipText } from './ownerChip';
 
 export interface StorageGridProps {
   artifact: ContractArtifact | null;
@@ -35,11 +36,6 @@ function gridColumn(byteOffset: number, byteLength: number): string {
  * contained horizontal scrolling, and text labels alongside owner colors.
  */
 /** 3-letter chip from a contract name: its capitals/digits, e.g. PI, BA. */
-function ownerChipText(name: string): string {
-  const capitals = name.replace(/[^A-Z0-9]/g, '');
-  return (capitals.length >= 2 ? capitals : name.toUpperCase()).slice(0, 3);
-}
-
 /**
  * Honest copy per collapsed reason. A reference type is not "unexpanded" —
  * its entries live at keccak-derived slots that exist only at runtime; the

@@ -237,7 +237,7 @@
 }
 
 .ss-challenges {
-  grid-column: 1 / -1;
+  grid-column: auto;
 }
 
 .ss-challenge-track ul {
@@ -449,10 +449,11 @@ main {
   .ss-workbench {
     /* Fixed flex-basis: the instrument face always fits one screen and its
        panes scroll internally; `1 0 auto` grew the row to the tallest
-       pane's full content, killing internal scroll. Pre-compile the grow
+       pane's full content, killing internal scroll (Variant B: 56dvh — the
+       reclaimed height funds the cockpit and execute strips). Pre-compile the grow
        still fills the viewport; with lower panes present the basis holds. */
     overflow: hidden;
-    flex: 1 0 66dvh;
+    flex: 1 0 56dvh;
     min-height: 0;
   }
 
@@ -483,10 +484,11 @@ main {
 
 .ss-pane-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: var(--ss-space-2);
-  padding: 11px 14px;
+  padding: 8px 14px;
   border-bottom: 1px solid var(--ss-color-border);
 }
 
@@ -503,11 +505,341 @@ main {
   text-transform: uppercase;
 }
 
+/* ===== Variant B rows: cockpit bar + execute strip (fixed heights) ===== */
+.ss-strip-label {
+  font-family: var(--ss-font-mono);
+  font-size: 0.56rem;
+  letter-spacing: var(--ss-tracking-eyebrow);
+  color: var(--ss-color-fg-muted);
+  flex: none;
+}
+
+.ss-cockpit {
+  display: flex;
+  align-items: center;
+  gap: var(--ss-space-2);
+  flex-wrap: wrap;
+  padding: 6px var(--ss-space-3);
+  border-bottom: 1px solid var(--ss-color-border-strong);
+  background: var(--ss-color-rail);
+  min-height: 2.6rem;
+}
+
+.ss-cockpit .ss-trace-scrub {
+  display: flex;
+  align-items: center;
+  gap: var(--ss-space-2);
+  flex: 1;
+  min-width: 18rem;
+  flex-wrap: wrap;
+}
+
+.ss-cockpit .ss-trace-scrub label {
+  flex: 1;
+  min-width: 8rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--ss-font-mono);
+  font-size: var(--ss-font-size-micro);
+  color: var(--ss-color-label);
+}
+
+.ss-cockpit .ss-trace-scrub input[type='range'] {
+  flex: 1;
+}
+
+.ss-cockpit-outcome {
+  font-family: var(--ss-font-mono);
+  font-size: var(--ss-font-size-micro);
+  color: var(--ss-color-label);
+  border-left: 1px solid var(--ss-color-border-strong);
+  padding-left: var(--ss-space-2);
+}
+
+.ss-exec-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--ss-space-2);
+  flex-wrap: wrap;
+  padding: 6px var(--ss-space-3);
+  border-bottom: 1px solid var(--ss-color-border-strong);
+  background: var(--ss-color-surface);
+}
+
+.ss-exec-strip button {
+  padding: 4px 10px;
+  font-size: var(--ss-font-size-micro);
+}
+
+.ss-exec-address-chip {
+  font-family: var(--ss-font-mono);
+  font-size: var(--ss-font-size-micro);
+  border: 1px solid var(--ss-color-chip-border);
+  background: var(--ss-color-chip-bg);
+  color: var(--ss-color-label);
+  padding: 4px 8px;
+  overflow-wrap: anywhere;
+}
+
+.ss-exec-strip .ss-exec-functions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ss-space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--ss-space-2);
+  border-left: 1px solid var(--ss-color-border-strong);
+}
+
+.ss-exec-strip .ss-exec-fn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--ss-color-border);
+  background: var(--ss-color-chip-bg);
+  padding: 3px 8px;
+  font-size: var(--ss-font-size-micro);
+}
+
+.ss-exec-strip .ss-exec-fn input {
+  padding: 2px 6px;
+  font-family: var(--ss-font-mono);
+  font-size: var(--ss-font-size-micro);
+}
+
+.ss-exec-error {
+  margin: 0;
+  color: var(--ss-color-error);
+  font-size: var(--ss-font-size-micro);
+}
+
+.ss-exec-hint {
+  margin: 0;
+  font-size: var(--ss-font-size-micro);
+  color: var(--ss-color-fg-muted);
+}
+
+/* ===== Probe pane ===== */
+.ss-probe {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ss-probe-modes {
+  display: flex;
+  border: 1px solid var(--ss-color-lens-border);
+  background: var(--ss-color-lens-bg);
+}
+
+.ss-probe-modes button {
+  border: 0;
+  border-right: 1px solid var(--ss-color-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ss-color-fg-muted);
+  padding: 4px 12px;
+  font-size: var(--ss-font-size-micro);
+}
+
+.ss-probe-modes button.is-active {
+  background: var(--ss-color-control-bg);
+  color: var(--ss-color-fg);
+}
+
+.ss-probe-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--ss-color-border);
+  flex: none;
+}
+
+.ss-probe-tabs button {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ss-color-fg-muted);
+  padding: 6px 12px;
+  font-size: var(--ss-font-size-micro);
+}
+
+.ss-probe-tabs button.is-active {
+  border-bottom-color: var(--ss-color-pin);
+  color: var(--ss-color-fg);
+}
+
+.ss-probe-body {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.ss-probe-trace {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ===== Live storage strip (pinned above the trace tabs) ===== */
+.ss-live-strip {
+  flex: none;
+  border-bottom: 1px solid var(--ss-color-border);
+  background: var(--ss-color-rail);
+  padding: 7px 12px 8px;
+}
+
+.ss-live-strip-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.ss-live-strip-bands {
+  display: grid;
+  gap: 4px;
+  max-height: 8.5rem;
+  overflow-y: auto;
+}
+
+.ss-live-slot {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  align-items: center;
+}
+
+.ss-live-rail {
+  font-family: var(--ss-font-mono);
+  font-size: var(--ss-font-size-micro);
+  color: var(--ss-color-fg-muted);
+  text-align: right;
+  padding-right: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ss-live-rail.is-written {
+  color: var(--ss-color-warning);
+}
+
+.ss-live-band {
+  display: grid;
+  grid-template-columns: repeat(32, 1fr);
+}
+
+.ss-live-cell {
+  height: 14px;
+  margin: 0 1px;
+  border: 1px solid var(--ss-color-border);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--ss-color-hatch-a) 0 4px,
+    var(--ss-color-hatch-b) 4px 8px
+  );
+}
+
+.ss-live-cell.owner-a {
+  border-color: var(--ss-color-owner-a-border);
+  background: var(--ss-color-owner-a-surface);
+}
+
+.ss-live-cell.owner-b {
+  border-color: var(--ss-color-owner-b-border);
+  background: var(--ss-color-owner-b-surface);
+}
+
+.ss-live-cell.owner-c {
+  border-color: var(--ss-color-owner-c-border);
+  background: var(--ss-color-owner-c-surface);
+}
+
+.ss-live-cell.is-derived {
+  border-color: var(--ss-color-border-strong);
+  background: var(--ss-color-chip-bg);
+}
+
+.ss-live-cell.is-written {
+  border-color: var(--ss-color-accent);
+  background: var(--ss-color-accent-surface);
+}
+
+.ss-live-caption {
+  margin: 5px 0 0;
+  font-family: var(--ss-font-mono);
+  font-size: 0.62rem;
+  color: var(--ss-color-label);
+}
+
+/* ===== Source pane extras ===== */
+.ss-source-contract {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--ss-font-size-micro);
+  color: var(--ss-color-fg-muted);
+}
+
+.ss-source-contract {
+  min-width: 0;
+}
+
+.ss-source-contract select {
+  background: var(--ss-color-lens-bg);
+  border: 1px solid var(--ss-color-lens-border);
+  color: var(--ss-color-label);
+  font-family: var(--ss-font-mono);
+  font-size: var(--ss-font-size-micro);
+  padding: 2px 5px;
+  max-width: min(15rem, 38vw);
+}
+
+.ss-diag-toggle {
+  font-family: var(--ss-font-mono);
+  font-size: 0.62rem;
+  letter-spacing: var(--ss-tracking-label);
+  color: var(--ss-color-warning);
+  padding: 3px 8px;
+}
+
+.ss-diag-strip {
+  border-bottom: 1px solid var(--ss-color-border);
+  background: var(--ss-color-rail);
+  padding: 6px 14px;
+  font-family: var(--ss-font-mono);
+  font-size: var(--ss-font-size-micro);
+  max-height: 7rem;
+  overflow-y: auto;
+}
+
+.ss-diag-strip ol {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 3px;
+}
+
+.ss-diag-strip p {
+  margin: 0;
+  color: var(--ss-color-fg-muted);
+}
+
 .ss-lower {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: 1px;
   background: var(--ss-color-border-strong);
+}
+
+@media (min-width: 75rem) {
+  .ss-lower {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  }
+}
+
+.ss-lower [data-testid='share-url'] {
+  width: 100%;
+  min-height: 1.9rem;
+  box-sizing: border-box;
 }
 
 .ss-lower .ss-pane {
@@ -1177,7 +1509,8 @@ input[readonly] {
 }
 
 .ss-obs-cold {
-  color: var(--ss-color-pin);
+  /* Cold/warm is already text; pin cyan is reserved for pinned state. */
+  color: var(--ss-color-label);
 }
 
 .ss-obs-warm {
@@ -1219,8 +1552,8 @@ input[readonly] {
 /* Resolution is carried by border TREATMENT and a mark, never hue alone
    (design v2): solid =, dashed ≈, dotted ? — legible without color. */
 .ss-status-pill.is-exact {
-  color: var(--ss-color-owner-b);
-  border-color: var(--ss-color-owner-b);
+  color: var(--ss-color-res-fg);
+  border-color: var(--ss-color-res-border);
   border-style: solid;
 }
 

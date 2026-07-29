@@ -3,7 +3,6 @@ import {
   DEFAULT_COMPILE_SETTINGS,
   type CompilationResult,
   type CompileSettings,
-  type SemanticResolution,
 } from '@slotscope/domain';
 import {
   CompileError,
@@ -29,9 +28,11 @@ import {
 import { useEffectiveMotion } from '../accessibility/useEffectiveMotion';
 import { AssemblyPane } from '../assembly/AssemblyPane';
 import { SourceEditor } from '../editor/SourceEditor';
-import { ExecutePane } from '../execute/ExecutePane';
-import { RuntimeStorage } from '../storage/RuntimeStorage';
-import { StorageGrid } from '../storage/StorageGrid';
+import { ExecuteStrip } from '../execute/ExecuteStrip';
+import { useExecutionSession } from '../execute/useExecutionSession';
+import { CockpitBar } from '../cockpit/CockpitBar';
+import { ProbePane, type ProbeMode, type ProbeTab } from '../probe/ProbePane';
+import { ownerChipText } from '../storage/ownerChip';
 import { InstrumentHeader } from './InstrumentHeader';
 import { ChallengePane } from '../challenges/ChallengePane';
 import { OnboardingTour } from '../onboarding/OnboardingTour';
@@ -115,7 +116,9 @@ export function App() {
   const [announcement, setAnnouncement] = useState('');
   const [solveTimeMs, setSolveTimeMs] = useState<number | null>(null);
   const [tracePc, setTracePc] = useState<number | null>(null);
-  const [traceResolutions, setTraceResolutions] = useState<readonly SemanticResolution[]>([]);
+  const [probeMode, setProbeMode] = useState<ProbeMode>('storage');
+  const [probeTab, setProbeTab] = useState<ProbeTab>('accesses');
+  const [diagOpen, setDiagOpen] = useState(false);
 
   useEffect(() => {
     const client = createCompilerClient(() => new CompilerWorker());
@@ -324,6 +327,26 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, selected, pinnedIndex, executeFacts]);
 
+  const session = useExecutionSession({
+    artifact: selected !== null && selected.deployable ? selected : null,
+    replay: pendingReplay,
+    onReplayDone: () => setPendingReplay(null),
+    onTraceCursorPc: setTracePc,
+    onSessionFacts: setExecuteFacts,
+    onCallCompleted: (success) => {
+      setProbeMode('trace');
+      setProbeTab(success ? 'accesses' : 'forensics');
+    },
+  });
+
+  // A fresh compile returns the probe to the static picture and surfaces
+  // diagnostics automatically when any of them is an error.
+  useEffect(() => {
+    setProbeMode('storage');
+    setProbeTab('accesses');
+    setDiagOpen(result !== null && result.diagnostics.some((d) => d.severity === 'error'));
+  }, [result]);
+
   const relationIndex = useMemo(
     () => (selected !== null && selected.deployable ? buildRelationIndex(selected) : null),
     [selected],
@@ -331,6 +354,11 @@ export function App() {
 
   // One contract, one hue — shared by the editor spine and the storage grid.
   const { ownerSuffixByContract, ownerSpans } = useOwnerHues(result);
+
+  const ownerClassByContract = useMemo(
+    () => new Map([...ownerSuffixByContract].map(([name, suffix]) => [name, `owner-${suffix}`])),
+    [ownerSuffixByContract],
+  );
 
   // Global shortcuts: Ctrl/Cmd+K palette, Ctrl/Cmd+Enter compile.
   useEffect(() => {
@@ -497,7 +525,58 @@ export function App() {
             <span className="ss-pane-meta">
               MAIN.SOL{result !== null ? ` · ${result.artifacts.length} UNITS` : ''}
             </span>
+            {result !== null && result.artifacts.length > 0 && (
+              <label className="ss-source-contract">
+                contract{' '}
+                <select
+                  aria-label="Contract"
+                  value={selectedId ?? ''}
+                  onChange={(event) => {
+                    setSelectedId(event.target.value || null);
+                    setPinnedIndex(null);
+                    setHoverIndex(null);
+                  }}
+                >
+                  {result.artifacts.map((artifact) => (
+                    <option key={artifact.id} value={artifact.id}>
+                      {artifact.fullyQualifiedName}
+                      {artifact.deployable ? '' : ' (not deployable)'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {result !== null && (
+              <button
+                type="button"
+                className="ss-diag-toggle"
+                aria-expanded={diagOpen}
+                onClick={() => setDiagOpen(!diagOpen)}
+              >
+                DIAG · {result.diagnostics.length}
+              </button>
+            )}
           </div>
+          {result !== null && diagOpen && (
+            <div role="region" aria-label="Diagnostics" className="ss-diag-strip">
+              {result.diagnostics.length === 0 ? (
+                <p>No diagnostics.</p>
+              ) : (
+                <ol>
+                  {result.diagnostics.map((diagnostic, index) => (
+                    <li key={index}>
+                      {diagnostic.severity} {diagnostic.code ?? ''}: {diagnostic.message}
+                      {diagnostic.location !== null
+                        ? ` (bytes ${diagnostic.location.byteStart}–${
+                            diagnostic.location.byteStart + diagnostic.location.byteLength
+                          })`
+                        : ' (whole file)'}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          )}
           <SourceEditor
             value={source}
             onChange={setSource}
@@ -523,16 +602,32 @@ export function App() {
               onHoverInstruction={setHoverIndex}
               onTogglePin={togglePin}
             />
-            <StorageGrid
-              key={`sto-${result.jobId}`}
+            <ProbePane
+              result={result}
               artifact={selected}
-              declaringContracts={result.declaringContracts}
+              session={session}
+              mode={probeMode}
+              onMode={setProbeMode}
+              tab={probeTab}
+              onTab={setProbeTab}
               ownerSuffixByContract={ownerSuffixByContract}
+              ownerClass={ownerClassByContract}
+              ownerChipText={ownerChipText}
             />
-            <RuntimeStorage resolutions={traceResolutions} />
           </>
         )}
       </div>
+
+      {result !== null && session.trace !== null && (
+        <CockpitBar
+          trace={session.trace}
+          outcome={session.outcome}
+          cursor={session.cursor}
+          onCursor={session.setCursor}
+        />
+      )}
+
+      {result !== null && <ExecuteStrip artifact={selected} session={session} />}
 
       {result === null && (
         <p className="ss-empty-hint" data-testid="empty-hint">
@@ -543,60 +638,6 @@ export function App() {
 
       {result !== null && (
         <div className="ss-lower">
-          <section aria-label="Diagnostics" className="ss-pane">
-            <h2>Diagnostics</h2>
-            {result.diagnostics.length === 0 ? (
-              <p>No diagnostics.</p>
-            ) : (
-              <ol>
-                {result.diagnostics.map((diagnostic, index) => (
-                  <li key={index}>
-                    {diagnostic.severity} {diagnostic.code ?? ''}: {diagnostic.message}
-                    {diagnostic.location !== null &&
-                      ` (bytes ${diagnostic.location.byteStart}–${
-                        diagnostic.location.byteStart + diagnostic.location.byteLength
-                      })`}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-
-          <section aria-label="Contracts" className="ss-pane">
-            <h2>Contracts</h2>
-            {result.artifacts.length === 0 ? (
-              <p>No contract artifacts.</p>
-            ) : (
-              <label>
-                Contract{' '}
-                <select
-                  value={selectedId ?? ''}
-                  onChange={(event) => {
-                    setSelectedId(event.target.value || null);
-                    setPinnedIndex(null);
-                    setHoverIndex(null);
-                  }}
-                >
-                  {result.artifacts.map((artifact) => (
-                    <option key={artifact.id} value={artifact.id}>
-                      {artifact.fullyQualifiedName}
-                      {artifact.deployable ? '' : ' (not deployable)'}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-          </section>
-
-          <ExecutePane
-            artifact={selected}
-            onTraceCursorPc={setTracePc}
-            onResolutions={setTraceResolutions}
-            onSessionFacts={setExecuteFacts}
-            replay={pendingReplay}
-            onReplayDone={() => setPendingReplay(null)}
-          />
-
           <section aria-label="Share" className="ss-pane">
             <h2>Share</h2>
             {shareSize !== null && (
@@ -630,15 +671,14 @@ export function App() {
                 }}
               />
             </label>
-            {shareUrl !== null && (
-              <input
-                readOnly
-                value={shareUrl}
-                aria-label="Share URL"
-                data-testid="share-url"
-                size={80}
-              />
-            )}
+            <input
+              readOnly
+              value={shareUrl ?? ''}
+              placeholder="Copy share link to mint a URL"
+              aria-label="Share URL"
+              data-testid="share-url"
+              size={80}
+            />
           </section>
 
           <ChallengePane

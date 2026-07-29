@@ -1,51 +1,59 @@
-# SlotScope architecture (v0.1)
+# SlotScope architecture
 
-_See `docs/adr/` for recorded decisions and `docs/limitations-v0.1.md` for
+_See `docs/adr/` for recorded decisions and `docs/limitations-v1.0.md` for
 the honest cut-line._
 
 ## Shape
 
-A static React/Vite application. Compilation and normalization happen
-locally in the browser; the release makes **no** application network request
-(asserted in e2e). The single future-facing seam is the versioned URL
-session schema (ADR 0002).
+A static React/Vite application. Compilation, execution, and normalization
+all happen locally in the browser; the release makes **no** application
+network request (asserted in e2e). The future-facing seam is the versioned
+URL session schema (ADR 0002, extended to v2 by ADR 0004).
 
 ## Packages and dependency rules
 
 ```text
-domain  <── compiler
-  ▲           ▲
-  │           │
-layout        │
-  ▲           │
-  └──── web ──┤
-  ▲       ▲   │
-  │       │   │
- ui     session
+domain  <── compiler <── executor <── semantics
+  ▲           ▲            ▲              ▲
+  │           │            │              │
+layout        │        lifecycle          │
+  ▲           │            ▲              │
+  └────────── web ─────────┴──────────────┤
+  ▲       ▲        ▲            ▲         │
+  │       │        │            │         │
+ ui     session  challenges  fixtures ─────┘
 
-fixtures imports domain/compiler and exercises layout/session in tests.
-domain imports no product package.  compiler, layout, session import no React.
-web composes packages and owns no compiler/layout algorithms.
-ui receives explicit view state and never invents Solidity semantics.
+domain imports no product package. lifecycle is the generic worker-client
+base both compiler and executor subclass. fixtures imports domain/compiler
+and exercises layout/session/executor in tests. compiler, layout, executor,
+semantics, session, challenges import no React. web composes packages and
+owns no compiler/layout/execution/resolution algorithms. ui receives
+explicit view state and never invents Solidity semantics.
 ```
 
-| Package               | Responsibility                                                                                                                                              |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@slotscope/domain`   | Locked environment constants, immutable normalized models, `Utf8IndexMap` (solc UTF-8 byte offsets ↔ editor UTF-16 code units), canonical JSON, deep-freeze |
-| `@slotscope/compiler` | Worker protocol/client/worker (ADR 0001), fixed Standard JSON input, instruction decoder, source-map decoder, `normalize()`                                 |
-| `@slotscope/layout`   | `decodeStorageLayout`: solc storageLayout → exact bigint slot/cell model with honest collapses                                                              |
-| `@slotscope/session`  | Session schema v1 + bounded codec (ADR 0002)                                                                                                                |
-| `@slotscope/ui`       | Design tokens, focus ring, motion contract (`tokens.css`)                                                                                                   |
-| `@slotscope/fixtures` | Public fixture corpus, goldens, manifests, verify script                                                                                                    |
-| `@slotscope/web`      | Composition: editor, assembly pane, relation index, storage grid, sharing                                                                                   |
+| Package                 | Responsibility                                                                                                                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@slotscope/domain`     | Locked environment constants, immutable normalized models, `Utf8IndexMap` (solc UTF-8 byte offsets ↔ editor UTF-16 code units), canonical JSON, deep-freeze, shared hex primitives |
+| `@slotscope/compiler`   | Worker protocol/client/worker (ADR 0001), settings-aware Standard JSON input, instruction decoder, source-map decoder, `normalize()`                                               |
+| `@slotscope/layout`     | `decodeStorageLayout`: solc storageLayout → exact bigint slot/cell model with honest collapses                                                                                     |
+| `@slotscope/executor`   | In-browser EVM worker (EthereumJS, Cancun), keyframe/delta trace substrate (ADR 0003), keccak/storage observations, revert and event decode                                        |
+| `@slotscope/semantics`  | Layer-3 resolver: pure keccak-chain grounding over the frozen trace observations → exact/inferred/unresolved                                                                       |
+| `@slotscope/lifecycle`  | Generic worker-lifecycle client (generation/job ids, cancel-by-termination, crash recovery) that `compiler` and `executor` subclass                                                |
+| `@slotscope/session`    | Share-URL schema v1/v2 + bounded codec, `.slotscope.json` (ADR 0002, ADR 0004)                                                                                                     |
+| `@slotscope/challenges` | Challenge schema, runtime-derived answer validator, local-first progress store                                                                                                     |
+| `@slotscope/ui`         | Design tokens, focus ring, motion contract (`tokens.css`)                                                                                                                          |
+| `@slotscope/fixtures`   | Public fixture corpus, goldens, manifests, verify script                                                                                                                           |
+| `@slotscope/web`        | Composition: editor, assembly pane, probe pane, cockpit bar, execute strip, relation index, sharing                                                                                |
 
 ## Data flow
 
-Editor text → Compile (job id + locked environment) → worker (exact-version
-verified soljson) → raw Standard JSON output → pure `normalize()` →
-immutable `CompilationResult` → assembly view + relation index + storage
-decode → UI state (selection + one pin) → session schema v1 → `#s=` URL.
-Transient hover/focus/pin state never mutates the compiled model.
+Editor text → Compile (job id + settings + locked environment) → worker
+(exact-version verified soljson, settings echoed back and verified against
+the request) → raw Standard JSON output → pure `normalize()` → immutable
+`CompilationResult` → assembly view + relation index + storage decode → UI
+state (selection + one pin) + the deterministic call sequence + trace cursor
+→ session schema v2 → `#s=` URL or `.slotscope.json`. Transient hover/focus/
+pin state never mutates the compiled model.
 
 ## Execution and trace substrate (v0.2)
 

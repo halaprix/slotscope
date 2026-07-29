@@ -47,6 +47,9 @@ export interface TraceBundle {
   logs: readonly LogObservation[];
 }
 
+/** What produced the current trace — the constructor, or a later call. */
+export type TraceOrigin = 'constructor' | 'call';
+
 export function abiFunctions(artifact: ContractArtifact): AbiFunction[] {
   return artifact.abi
     .filter((item) => item.type === 'function')
@@ -98,6 +101,7 @@ export function useExecutionSession({
   const [progress, setProgress] = useState(0);
   const [args, setArgs] = useState<Record<string, string>>({});
   const [trace, setTrace] = useState<TraceBundle | null>(null);
+  const [traceOrigin, setTraceOrigin] = useState<TraceOrigin | null>(null);
   const [cursor, setCursor] = useState(0);
   const [callLog, setCallLog] = useState<SessionCall[]>([]);
   const [callCount, setCallCount] = useState(0);
@@ -148,6 +152,7 @@ export function useExecutionSession({
       setDeployedArtifactId(null);
       setOutcome(null);
       setTrace(null);
+      setTraceOrigin(null);
       clientRef.current?.reset();
     }
   }, [artifact?.id, deployedArtifactId]);
@@ -200,16 +205,35 @@ export function useExecutionSession({
     setErrorText(null);
     setOutcome(null);
     setProgress(0);
+    // Cleared unconditionally: a redeploy whose constructor writes nothing
+    // must not leave a previous deployment's trace lingering on screen.
+    setTrace(null);
+    setTraceOrigin(null);
     try {
       const result = await client.execute({
         mode: 'deploy',
         payloadHex: artifact.creationBytecodeHex,
+        captureTrace: true,
       });
       if (result.success && result.createdAddressHex !== null) {
         setAddress(result.createdAddressHex);
         setDeployedArtifactId(artifact.id);
         setCallLog([]);
         setCallCount(0);
+        // The constructor is an execution like any other: initializer
+        // values only exist once it has run, and this is the ONLY honest
+        // way to show them — never parsed from source, only measured.
+        if (result.trace !== null && result.trace.stepCount > 0) {
+          setTrace({
+            encoded: result.trace,
+            calldataHex: artifact.creationBytecodeHex,
+            returnDataHex: result.returnDataHex,
+            observations: result.observations,
+            logs: result.logs ?? [],
+          });
+          setTraceOrigin('constructor');
+          setCursor(result.trace.stepCount - 1);
+        }
         return result.createdAddressHex;
       }
       setErrorText(`Deployment reverted: ${result.errorMessage ?? 'unknown error'}`);
@@ -233,6 +257,7 @@ export function useExecutionSession({
     setErrorText(null);
     setProgress(0);
     setTrace(null);
+    setTraceOrigin(null);
     try {
       const values = explicitValues ?? fn.inputs.map((input, i) => args[`${fn.name}:${i}`] ?? '');
       const dataHex = encodeCall(fn, values);
@@ -250,6 +275,7 @@ export function useExecutionSession({
           observations: result.observations,
           logs: result.logs ?? [],
         });
+        setTraceOrigin('call');
         setCursor(result.trace.stepCount - 1);
       }
       if (result.success) {
@@ -292,6 +318,7 @@ export function useExecutionSession({
       setDeployedArtifactId(null);
       setOutcome(null);
       setTrace(null);
+      setTraceOrigin(null);
       void replaced.catch(() => {});
     }
   }
@@ -309,6 +336,7 @@ export function useExecutionSession({
     args,
     setArgs,
     trace,
+    traceOrigin,
     cursor,
     setCursor,
     resolutions,

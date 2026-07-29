@@ -2,11 +2,21 @@ import type { SemanticResolution } from '@slotscope/domain';
 import { MigrationBadge, StatusPill } from '@slotscope/ui';
 
 /**
- * Runtime storage grouping (S5): the slots the last traced call actually
- * wrote, grouped under the static variable they derive from and carrying
- * their resolved labels — the runtime companion to the static grid.
+ * Runtime storage grouping (S5): the slots the last traced execution
+ * actually wrote, grouped under the static variable they derive from and
+ * carrying their resolved labels — the runtime companion to the static
+ * grid. Also how initializer values become visible: a constructor is an
+ * execution like any other, so its writes appear here immediately after
+ * deploy — never parsed from source, only measured.
  */
-export function RuntimeStorage({ resolutions }: { resolutions: readonly SemanticResolution[] }) {
+export function RuntimeStorage({
+  resolutions,
+  origin = 'call',
+}: {
+  resolutions: readonly SemanticResolution[];
+  /** What produced these writes, for an honest heading. */
+  origin?: 'constructor' | 'call';
+}) {
   const writes = resolutions.filter((r) => r.kind === 'sstore' || r.kind === 'tstore');
   if (writes.length === 0) return null;
 
@@ -21,7 +31,9 @@ export function RuntimeStorage({ resolutions }: { resolutions: readonly Semantic
 
   return (
     <section aria-label="Runtime storage" className="ss-runtime-storage" tabIndex={0}>
-      <h3>Runtime storage (last traced call)</h3>
+      <h3>
+        Runtime storage ({origin === 'constructor' ? 'from the constructor' : 'last traced call'})
+      </h3>
       {[...groups.entries()].map(([groupName, byLabel]) => (
         <div key={groupName} className="ss-runtime-group" data-testid="runtime-group">
           <span className="ss-runtime-var">{groupName}</span>

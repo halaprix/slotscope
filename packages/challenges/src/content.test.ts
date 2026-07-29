@@ -138,43 +138,84 @@ describe('prose facts are pinned to the compiled layout', () => {
     return { entries, types: artifact.storageLayout!.types! };
   }
 
-  it('layout-1: a@0+0, b@0+16 (16+8=24 used), c@1, d@2', () => {
-    const { entries } = layoutOf('layout-1-packing');
+  it('layout-1: a@0+0 (16 B), b@0+16 (8 B, 24 used), c@1 (32 B), d@2', () => {
+    const { entries, types } = layoutOf('layout-1-packing');
     expect(entries.get('a')).toMatchObject({ slot: '0', offset: 0 });
     expect(entries.get('b')).toMatchObject({ slot: '0', offset: 16 });
     expect(entries.get('c')).toMatchObject({ slot: '1', offset: 0 });
     expect(entries.get('d')).toMatchObject({ slot: '2', offset: 0 });
+    // The widths the prose does arithmetic with (16 + 8 = 24 bytes used).
+    expect(types[entries.get('a')!.type]!.numberOfBytes).toBe('16');
+    expect(types[entries.get('b')!.type]!.numberOfBytes).toBe('8');
+    expect(types[entries.get('c')!.type]!.numberOfBytes).toBe('32');
+    expect(entries.get('b')!.offset + 8).toBe(24);
   });
 
-  it('layout-2: a@0, b@1+0, c packs at 1+16 across the boundary, d@2', () => {
-    const { entries } = layoutOf('layout-2-inheritance');
+  it('layout-2: a@0, b@1+0 (16 B, 16 free), c packs at 1+16 (16 B), d@2', () => {
+    const { entries, types } = layoutOf('layout-2-inheritance');
     expect(entries.get('a')).toMatchObject({ slot: '0', offset: 0 });
     expect(entries.get('b')).toMatchObject({ slot: '1', offset: 0 });
     expect(entries.get('c')).toMatchObject({ slot: '1', offset: 16 });
     expect(entries.get('d')).toMatchObject({ slot: '2', offset: 0 });
+    // Both halves are the 16-byte widths the prose reasons with.
+    expect(types[entries.get('b')!.type]!.numberOfBytes).toBe('16');
+    expect(types[entries.get('c')!.type]!.numberOfBytes).toBe('16');
   });
 
-  it('layout-3: one slot per Pair (ps@0, 96 bytes), small@3 spanning 2 slots', () => {
+  it('layout-3: one slot per Pair (16+16), ps@0 ×3, small@3: five 8-byte elements, 4/slot', () => {
     const { entries, types } = layoutOf('layout-3-static-array');
     const ps = entries.get('ps')!;
     const small = entries.get('small')!;
     expect(ps).toMatchObject({ slot: '0' });
     expect(types[ps.type]!.numberOfBytes).toBe('96'); // 3 Pairs × 1 slot
+    expect(types[ps.type]!.label).toBe('struct Army.Pair[3]');
+    // Pair members are the 16 + 16 bytes the prose adds to 32.
+    const pairType = types[types[ps.type]!.base!]!;
+    expect(pairType.numberOfBytes).toBe('32');
+    for (const member of pairType.members ?? []) {
+      expect(types[member.type]!.numberOfBytes).toBe('16');
+    }
     expect(small).toMatchObject({ slot: '3', offset: 0 });
-    expect(types[small.type]!.numberOfBytes).toBe('64'); // 5×uint64 → 2 slots
+    expect(types[small.type]!.label).toBe('uint64[5]'); // five elements
+    expect(types[small.type]!.numberOfBytes).toBe('64'); // → 2 slots
+    expect(types[types[small.type]!.base!]!.numberOfBytes).toBe('8'); // 4/slot
   });
 
-  it('deriv-1: balances is declared at slot 1 (the prose keccak base)', () => {
+  it('deriv-1: balances at slot 1 (prose keccak base); the call writes the cited 7', async () => {
+    const challenge = CHALLENGES.find((candidate) => candidate.id === 'deriv-1-mapping')!;
+    const artifact = compileArtifact(challenge);
     const { entries } = layoutOf('deriv-1-mapping');
     expect(entries.get('total')).toMatchObject({ slot: '0' });
     expect(entries.get('balances')).toMatchObject({ slot: '1' });
+    const question = challenge.question as { callFn: string; callArgs: string[] };
+    const { observations } = await makeRunner(artifact)([
+      { fn: question.callFn, args: question.callArgs },
+    ]);
+    expect(BigInt(`0x${observations.storage[0]!.valueHex!}`)).toBe(7n);
   });
 
-  it('deriv-2: arr is declared at slot 0 with one-slot stride elements', () => {
+  it('deriv-2: arr@0, one-slot stride; setup pushes 10/11/12; the write stores 99 after a slot-0 length read', async () => {
+    const challenge = CHALLENGES.find((candidate) => candidate.id === 'deriv-2-array-stride')!;
+    const artifact = compileArtifact(challenge);
     const { entries, types } = layoutOf('deriv-2-array-stride');
     const arr = entries.get('arr')!;
     expect(arr).toMatchObject({ slot: '0' });
     expect(types[arr.type]!.base).toBe('t_uint256'); // 32-byte stride
+    // The setup values the prompt cites.
+    expect(challenge.setupCalls.map((call) => call.args[0])).toEqual(['10', '11', '12']);
+    const question = challenge.question as { callFn: string; callArgs: string[] };
+    expect(question.callArgs).toEqual(['2', '99']);
+    const { observations } = await makeRunner(artifact)([
+      ...challenge.setupCalls.map((call) => ({ fn: call.fn, args: [...call.args] })),
+      { fn: question.callFn, args: question.callArgs },
+    ]);
+    // Hint 1: the first access of the question call is the bounds-check
+    // length READ at slot 0; the write then stores the cited 99.
+    const first = observations.storage[0]!;
+    expect(first.kind).toBe('sload');
+    expect(BigInt(`0x${first.slotHex}`)).toBe(0n);
+    const write = observations.storage.find((access) => access.kind === 'sstore')!;
+    expect(BigInt(`0x${write.valueHex!}`)).toBe(99n);
   });
 
   it('deriv-3: the assembly write stores the value 42 the prose cites', async () => {

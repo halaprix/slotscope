@@ -54,6 +54,14 @@ export function buildStaticIndex(layout: RawStorageLayout | null): StaticLayoutI
   try {
     const model = decodeStorageLayout(layout, () => null);
     for (const [key, cells] of groupCellsBySlot(model.items)) cellsBySlot.set(key, cells);
+    // Reference heads nested inside a struct or an array element are not
+    // top-level layout entries, so `layout.storage` alone cannot name them and
+    // their keccak chains resolve as unresolved. The decoded model carries
+    // every one of them with its exact base slot and dotted path.
+    for (const item of model.items) {
+      if (item.kind !== 'collapsed' || item.encoding === 'inplace') continue;
+      variableBaseSlots.set(item.path, { slot: item.startSlot, typeId: item.typeId });
+    }
   } catch (error) {
     if (!(error instanceof LayoutDecodeError)) throw error;
     // A malformed layout resolves nothing; accesses degrade to unresolved.

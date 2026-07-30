@@ -3,19 +3,36 @@ import type { CollapsedStorageSpan, ContractArtifact } from '@slotscope/domain';
 import { LayoutDecodeError, decodeStorageLayout } from '@slotscope/layout';
 import { buildRows, type RowSegment } from './buildRows';
 import { ownerChipText } from './ownerChip';
+import { readReference, type ReferenceReading } from './referenceValue';
+import type { StorageRuntimeView } from './runtimeView';
 
 export interface StorageGridProps {
   artifact: ContractArtifact | null;
   declaringContracts: Readonly<Record<number, string>>;
   /** contract name → owner suffix ('a'|'b'|'c'), shared with the editor spine. */
   ownerSuffixByContract?: ReadonlyMap<string, string>;
+  /** What the machine has observed about these slots; null before any run. */
+  runtime?: StorageRuntimeView | null;
 }
 
 const OWNER_CLASSES = ['owner-a', 'owner-b', 'owner-c'];
 
-function segmentAria(segment: RowSegment, slot: bigint): string {
+function segmentAria(segment: RowSegment, slot: bigint, reading: ReferenceReading | null): string {
   if (segment.kind === 'gap') {
     return `Slot ${slot}, bytes ${segment.fromByte}–${segment.toByte}: unused`;
+  }
+  if (segment.kind === 'reference') {
+    const measured =
+      reading !== null && reading.measured !== null ? `; last observed: ${reading.measured}` : '';
+    return `Slot ${slot}, bytes 31–0: ${segment.span.path}, type ${segment.span.typeLabel}, ${
+      reading?.sentence ?? 'reserved base slot'
+    }${measured}`;
+  }
+  if (segment.kind === 'elided') {
+    const reasons = segment.spans.map((span) => `${span.path}: ${collapsedReason(span)}`).join(' ');
+    return segment.spans.length === 0
+      ? `Slots ${slot} onward: no declared variable`
+      : `Slots ${slot} onward: not expanded — ${reasons}`;
   }
   const cell = segment.cell;
   const end = cell.byteOffset + cell.byteLength - 1;
@@ -62,6 +79,7 @@ export function StorageGrid({
   artifact,
   declaringContracts,
   ownerSuffixByContract,
+  runtime = null,
 }: StorageGridProps) {
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [focusPos, setFocusPos] = useState<[number, number]>([0, 0]);
@@ -165,8 +183,8 @@ export function StorageGrid({
     }
   }
 
-  function openDetails(segment: RowSegment, slot: bigint) {
-    setDetails(segmentAria(segment, slot));
+  function openDetails(segment: RowSegment, slot: bigint, reading: ReferenceReading | null) {
+    setDetails(segmentAria(segment, slot, reading));
   }
 
   return (
@@ -211,6 +229,12 @@ export function StorageGrid({
         {decoded.rows.map((row, rowIndex) => {
           const isSlotPinned = pinnedSlot === row.slot.toString();
           // MSB-first: the record reads in the same direction as the band.
+          // A reserved row has exactly one segment; its record replaces the
+          // prose that used to live under "Not expanded".
+          const head = row.segments[0];
+          const referenceSpan = head?.kind === 'reference' ? head.span : null;
+          const derivedSeen =
+            referenceSpan === null ? 0 : (runtime?.derivedCountByBase.get(referenceSpan.path) ?? 0);
           const recordCells = row.segments
             .filter((segment) => segment.kind === 'value')
             .map((segment) => (segment as Extract<RowSegment, { kind: 'value' }>).cell)
@@ -219,7 +243,11 @@ export function StorageGrid({
             <div key={row.slot.toString()} role="rowgroup" className="storage-slot-group">
               <div role="row" className={`storage-row${isSlotPinned ? ' is-slot-pinned' : ''}`}>
                 <div role="rowheader" className="storage-slot-label">
-                  <span className="storage-slot-number">slot {row.slot.toString()}</span>
+                  <span className="storage-slot-number">
+                    {row.endSlot === row.slot
+                      ? `slot ${row.slot.toString()}`
+                      : `slots ${row.slot.toString()}–${row.endSlot.toString()}`}
+                  </span>
                   <button
                     type="button"
                     className="storage-slot-pin"
@@ -232,6 +260,13 @@ export function StorageGrid({
                 </div>
                 {row.segments.map((segment, cellIndex) => {
                   const isFocused = focusPos[0] === rowIndex && focusPos[1] === cellIndex;
+                  const reading: ReferenceReading | null =
+                    segment.kind === 'reference'
+                      ? readReference(
+                          segment.span,
+                          runtime?.wordsBySlot.get(row.slot.toString()) ?? null,
+                        )
+                      : null;
                   // Explicit gridRow: segments arrive in ascending byte order but
                   // render right-to-left, so auto-placement would wrap them.
                   const style =
@@ -240,13 +275,15 @@ export function StorageGrid({
                           gridColumn: gridColumn(segment.cell.byteOffset, segment.cell.byteLength),
                           gridRow: 1,
                         }
-                      : {
-                          gridColumn: gridColumn(
-                            segment.fromByte,
-                            segment.toByte - segment.fromByte + 1,
-                          ),
-                          gridRow: 1,
-                        };
+                      : segment.kind === 'gap'
+                        ? {
+                            gridColumn: gridColumn(
+                              segment.fromByte,
+                              segment.toByte - segment.fromByte + 1,
+                            ),
+                            gridRow: 1,
+                          }
+                        : { gridColumn: gridColumn(0, 32), gridRow: 1 };
                   const cls =
                     segment.kind === 'value'
                       ? `storage-cell ss-emphasis ${
@@ -254,7 +291,13 @@ export function StorageGrid({
                             ? (ownerClass.get(segment.cell.declaringContract) ?? '')
                             : ''
                         }`
-                      : 'storage-cell storage-gap';
+                      : segment.kind === 'gap'
+                        ? 'storage-cell storage-gap'
+                        : segment.kind === 'reference'
+                          ? `storage-cell ss-emphasis is-reference${
+                              reading?.anomaly === true ? ' is-anomaly' : ''
+                            }`
+                          : 'storage-cell is-elided';
                   return (
                     <div
                       role="gridcell"
@@ -263,20 +306,27 @@ export function StorageGrid({
                       tabIndex={isFocused ? 0 : -1}
                       className={cls}
                       style={style}
-                      title={segmentAria(segment, row.slot)}
-                      aria-label={segmentAria(segment, row.slot)}
+                      data-testid={
+                        segment.kind === 'reference'
+                          ? 'storage-reference'
+                          : segment.kind === 'elided'
+                            ? 'storage-elided'
+                            : undefined
+                      }
+                      title={segmentAria(segment, row.slot, reading)}
+                      aria-label={segmentAria(segment, row.slot, reading)}
                       onFocus={() => {
                         setFocusPos([rowIndex, cellIndex]);
-                        openDetails(segment, row.slot);
+                        openDetails(segment, row.slot, reading);
                       }}
                       onClick={() => {
                         setFocusPos([rowIndex, cellIndex]);
-                        openDetails(segment, row.slot);
+                        openDetails(segment, row.slot, reading);
                       }}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter' || event.key === ' ') {
                           event.preventDefault();
-                          openDetails(segment, row.slot);
+                          openDetails(segment, row.slot, reading);
                         }
                       }}
                     >
@@ -288,7 +338,7 @@ export function StorageGrid({
                             <span className="storage-cell-name">{segment.cell.path}</span>
                           )}
                         </span>
-                      ) : (
+                      ) : segment.kind === 'gap' ? (
                         <span aria-hidden="true" className="storage-cell-text">
                           {segment.toByte - segment.fromByte + 1 > 5 && (
                             <span className="storage-cell-meta">
@@ -298,7 +348,25 @@ export function StorageGrid({
                             </span>
                           )}
                         </span>
-                      )}
+                      ) : segment.kind === 'reference' && reading !== null ? (
+                        <span className="storage-cell-text">
+                          <span className="storage-cell-name">{segment.span.path}</span>
+                          <span className="storage-reference-eyebrow">{reading.eyebrow}</span>
+                          {reading.measured !== null && (
+                            <span className="ss-measured">{reading.measured}</span>
+                          )}
+                        </span>
+                      ) : segment.kind === 'elided' ? (
+                        <span aria-hidden="true" className="storage-cell-text">
+                          <span className="storage-cell-meta">
+                            {segment.spans.length === 0
+                              ? 'no declared variable'
+                              : `not expanded · ${segment.spans.length} span${
+                                  segment.spans.length === 1 ? '' : 's'
+                                }`}
+                          </span>
+                        </span>
+                      ) : null}
                     </div>
                   );
                 })}
@@ -330,6 +398,27 @@ export function StorageGrid({
                   ))}
                 </div>
               )}
+              {referenceSpan !== null && (
+                <div className="storage-record" aria-hidden="true" data-testid="storage-record">
+                  <span className="storage-record-item">
+                    <span className="storage-record-name">{referenceSpan.path}</span>
+                    <span className="storage-record-type">{referenceSpan.typeLabel}</span>
+                    <span className="storage-record-note">
+                      {
+                        readReference(
+                          referenceSpan,
+                          runtime?.wordsBySlot.get(row.slot.toString()) ?? null,
+                        ).sentence
+                      }
+                    </span>
+                    {derivedSeen > 0 && (
+                      <span className="ss-measured">
+                        {`${derivedSeen} entr${derivedSeen === 1 ? 'y' : 'ies'} seen`}
+                      </span>
+                    )}
+                  </span>
+                </div>
+              )}
             </div>
           );
         })}
@@ -338,22 +427,14 @@ export function StorageGrid({
       <p data-testid="byte-direction-legend" className="storage-caption">
         Byte direction: offset 0 is the least-significant (rightmost) byte of each slot; byte 31 is
         leftmost. Fields pack upward from the least significant byte, so a row reads exactly as the
-        word does in the EVM — hatched cells are unused padding the compiler left behind.
+        word does in the EVM — hatched cells are unused padding the compiler left behind. A
+        full-width outlined row is a slot a reference type reserves; amber inside it is a value the
+        machine was observed to put there.
       </p>
 
-      {decoded.collapsed.length > 0 && (
-        <div data-testid="collapsed-spans">
-          <h3>Not expanded</h3>
-          <ul>
-            {decoded.collapsed.map((span) => (
-              <li key={span.path}>
-                {span.path} ({span.typeLabel}): base slot {span.startSlot.toString()} —{' '}
-                {collapsedReason(span)}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {/* No "Not expanded" list: every collapsed span now has a row of its own —
+        a reference head or an elided range — and the record under each band
+        carries the sentence a reader used to find down here. */}
 
       <div role="region" aria-label="Storage cell details" data-testid="storage-details">
         {details ?? 'Focus a cell to see its details.'}

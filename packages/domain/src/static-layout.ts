@@ -19,6 +19,12 @@ export interface StorageValueCell {
 }
 
 /**
+ * solc's `storageLayout.types[*].encoding`, verbatim. Carried on collapsed
+ * spans so consumers classify by compiler output instead of by display label.
+ */
+export type StorageEncoding = 'inplace' | 'mapping' | 'dynamic_array' | 'bytes';
+
+/**
  * An honest, non-expanded span: the exact compiler-reported extent of a
  * region whose contents v0.1 does not expand (unsupported encoding, an
  * unparsable static length, or the materialization guard). Never a guess.
@@ -32,6 +38,8 @@ export interface CollapsedStorageSpan {
   readonly byteOffset: number;
   /** Exact compiler-reported byte extent of the whole region. */
   readonly numberOfBytes: bigint;
+  /** solc-reported encoding of the collapsed type. */
+  readonly encoding: StorageEncoding;
   readonly reason: 'unsupported-encoding' | 'unsupported-length' | 'materialization-limit';
   readonly declaringContract: string | null;
   readonly astId: number | null;

@@ -36,4 +36,16 @@ contract PackedInheritance is BaseA, BaseB {
         }
         return uint256(baseAValue) + uint256(baseBCounter);
     }
+
+    // Reference types: each reserves a slot the grid must show. Declared last so
+    // the lines above keep their positions; declaration order still puts these
+    // after derivedTail, so they take slots 5, 6 and 7.
+    mapping(address => uint256) internal balances; // head: slot 5, never written
+    uint256[] internal history; // length in slot 6, elements at keccak(6)
+    string internal note; // short form: length AND data in slot 7
+
+    constructor() {
+        history.push(7);
+        note = "slotscope";
+    }
 }

@@ -2,15 +2,15 @@
   "evmVersion": "cancun",
   "expectedDiagnosticsHash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "expectedInstructionHash": "sha256:ac1e6d8501b75d66f39a2bd80b0ec82ac95b96882ea8e9c3b081ca1733bf7e65",
-  "expectedLayoutHash": "sha256:93a87d2914c277e65291508ecefb54c70ad8f39dd0781f8c701fca9f3c7a90f9",
-  "expectedRelationHash": "sha256:50b2d8d46bc4a5f60446e7e0587c1363cba8941c9d6f6e8bb0257bd06e38cf77",
+  "expectedLayoutHash": "sha256:d3d5153bab886a3376b7ba812d5e7bbb67709b1c4b80fee51d169165035e8409",
+  "expectedRelationHash": "sha256:d4d8460e16cd96a2c43a2c9eed59f22c996aefcebd5a700f0dea5306ce2a01cb",
   "expectedStatuses": [],
   "fixture": "PackedInheritance",
   "optimizer": {
     "enabled": false
   },
   "solcVersion": "0.8.36+commit.8a079791.Emscripten.clang",
-  "sourceHash": "sha256:68db49e4e841669533e61e70a4f54d5c312824722e618cb12b606ec48bb940f0",
+  "sourceHash": "sha256:34b0e85b27e4d8f8c267470fb10a7abc766fa573450b783d69f72bbf2dbe8bdb",
   "sourcePath": "Main.sol",
   "viaIR": false
 }

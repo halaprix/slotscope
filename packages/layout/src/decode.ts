@@ -2,6 +2,7 @@ import type {
   RawStorageLayout,
   StaticLayoutItem,
   StaticStorageLayoutModel,
+  StorageEncoding,
   StorageValueCell,
 } from '@slotscope/domain';
 
@@ -75,6 +76,7 @@ export function decodeStorageLayout(
     typeLabel: string;
     startSlot: bigint;
     numberOfBytes: bigint;
+    encoding: StorageEncoding;
     declaringContract: string | null;
     astId: number | null;
     byteOffset?: number;
@@ -107,7 +109,7 @@ export function decodeStorageLayout(
       throw new LayoutDecodeError('cycle', `${path}: cyclic type reference through "${typeId}"`);
     }
     const numberOfBytes = parseBigint(type.numberOfBytes, path);
-    const encoding = type.encoding ?? 'inplace';
+    const encoding = normalizeEncoding(type.encoding);
     const typeLabel = type.label ?? typeId;
 
     if (encoding !== 'inplace') {
@@ -118,6 +120,7 @@ export function decodeStorageLayout(
         startSlot: slot,
         byteOffset,
         numberOfBytes,
+        encoding,
         declaringContract: declaring,
         astId,
       });
@@ -157,6 +160,7 @@ export function decodeStorageLayout(
         startSlot: slot,
         byteOffset,
         numberOfBytes,
+        encoding,
         declaringContract: declaring,
         astId,
       });
@@ -204,6 +208,8 @@ export function decodeStorageLayout(
         typeLabel,
         startSlot,
         numberOfBytes,
+        // Only an inplace static array reaches expandStaticArray.
+        encoding: 'inplace',
         declaringContract: declaring,
         astId,
       });
@@ -225,6 +231,7 @@ export function decodeStorageLayout(
         typeLabel,
         startSlot,
         numberOfBytes,
+        encoding: 'inplace',
         declaringContract: declaring,
         astId,
       });
@@ -266,6 +273,8 @@ export function decodeStorageLayout(
         startSlot: cell.slot,
         byteOffset: cell.byteOffset,
         numberOfBytes: BigInt(cell.byteLength),
+        // A cell exists only for an inplace leaf.
+        encoding: 'inplace',
         declaringContract: cell.declaringContract,
         astId: cell.astId,
       });
@@ -279,6 +288,20 @@ export function decodeStorageLayout(
     materializedSlotCount: budget.slots.size,
     materializedCellCount: items.filter((item) => item.kind === 'value').length,
   };
+}
+
+/**
+ * solc emits exactly four encodings. A fifth would mean the compiler shape
+ * changed under us, and every placement decision downstream keys off this
+ * value — so fail loudly rather than silently treat it as one of the four,
+ * which is how this decoder already handles a missing type or a cycle.
+ */
+function normalizeEncoding(raw: string | undefined): StorageEncoding {
+  if (raw === undefined) return 'inplace';
+  if (raw === 'inplace' || raw === 'mapping' || raw === 'dynamic_array' || raw === 'bytes') {
+    return raw;
+  }
+  throw new LayoutDecodeError('malformed', `unknown storage encoding "${raw}"`);
 }
 
 function parseSlot(slot: string, path: string): bigint {

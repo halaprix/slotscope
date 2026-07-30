@@ -1260,6 +1260,44 @@ input[readonly] {
   );
 }
 
+/* A reserved slot is not padding, so it never takes the hatch. Graphite while
+   only the compiler has spoken; the amber inside it is the measured word. */
+.storage-cell.is-reference {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow: hidden;
+  padding-inline: 0.5rem;
+  border: 1px solid var(--ss-color-border-strong);
+  background: var(--ss-color-chip-bg);
+}
+
+.storage-reference-eyebrow {
+  color: var(--ss-color-fg-muted);
+  font-size: var(--ss-font-size-micro);
+  letter-spacing: var(--ss-tracking-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* solc never writes a mapping head: a value here is a finding, not a reading. */
+.storage-cell.is-reference.is-anomaly {
+  border-color: var(--ss-color-warning);
+}
+
+.storage-cell.is-elided {
+  display: flex;
+  align-items: center;
+  padding-inline: 0.5rem;
+  border: 1px dashed var(--ss-color-border-strong);
+  background: transparent;
+  color: var(--ss-color-fg-muted);
+}
+
+.storage-record-note {
+  color: var(--ss-color-fg-muted);
+}
+
 .owner-a {
   background: var(--ss-color-owner-a-surface);
   border-color: var(--ss-color-owner-a-border);

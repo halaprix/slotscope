@@ -13,3 +13,4 @@ export {
   resolveDerivedSlot,
   resolveReferenceBaseSlot,
 } from './chains.ts';
+export { decodeStringSlot, type StringForm } from './strings.ts';

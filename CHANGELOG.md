@@ -4,6 +4,34 @@ All notable changes to SlotScope. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 [roadmap](.resources/slotscope-final-scope-roadmap-v2.0.md) release plan.
 
+## [1.2.0] — unreleased
+
+### Added
+
+- **Reserved reference slots are visible.** The slot a mapping, dynamic array,
+  `bytes` or `string` reserves now gets its own labeled row instead of leaving a
+  silent hole in the slot sequence, and the row shows what the machine was
+  observed to put there: an array or long-string length, a short string's inline
+  data, and nothing at all for a mapping head — which solc never writes, so a
+  value there is flagged as an anomaly. Rows are gapless by construction; an
+  unexpanded multi-slot span becomes one honest elided range instead of thousands
+  of rows.
+
+### Changed
+
+- `CollapsedStorageSpan` carries solc's `encoding`, so the UI classifies spans by
+  compiler output instead of by parsing display labels. An encoding solc does not
+  emit now fails loudly rather than being treated as one of the four.
+- The "Not expanded" prose list is retired; its teaching copy moved onto the rows
+  and the per-slot record.
+
+### Fixed
+
+- CodeMirror tooltips, diagnostics and the search panel were rendering with the
+  library's light-theme defaults under the app's light text, which made them
+  effectively unreadable. They are themed through an `EditorView.theme` marked
+  `dark`, so the cascade is correct by construction rather than by specificity.
+
 ## [1.1.0] — 2026-07-29 · Cockpit workbench
 
 A post-launch UX pass: the full measure loop — compile → deploy → call →

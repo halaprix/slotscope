@@ -128,9 +128,7 @@ test('axe scan passes in both motion modes', async ({ page }) => {
   expect(reduced.violations).toEqual([]);
 });
 
-test('a mapping base slot explains itself honestly, with no stale version claim', async ({
-  page,
-}) => {
+test('every reserved reference slot gets its own row, with no skipped slot', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('[role="status"]')).toHaveAttribute('data-status', 'ready', {
     timeout: 60_000,
@@ -138,12 +136,70 @@ test('a mapping base slot explains itself honestly, with no stale version claim'
   await page
     .locator('.cm-content')
     .fill(
-      'pragma solidity 0.8.36;\ncontract M { uint256 a; mapping(bytes32 => address) internal klop; }',
+      'pragma solidity 0.8.36;\ncontract M {\n  uint256 a;\n  mapping(address => uint256) internal balances;\n  uint256 b;\n  uint256[] internal history;\n  string internal note;\n}',
     );
   await page.getByRole('button', { name: 'Compile' }).click();
-  const collapsed = page.locator('[data-testid="collapsed-spans"]');
-  await expect(collapsed).toBeVisible({ timeout: 60_000 });
-  await expect(collapsed).toContainText('klop (mapping(bytes32 => address)): base slot 1');
-  await expect(collapsed).toContainText('keccak-derived slots that exist only at runtime');
-  await expect(collapsed).not.toContainText('v0.1');
+  const grid = page.getByRole('grid', { name: 'Storage layout' });
+  await expect(grid).toBeVisible({ timeout: 60_000 });
+
+  // Slots 0..4 are all present: nothing is skipped.
+  for (const slot of [0, 1, 2, 3, 4]) {
+    await expect(grid.getByText(`slot ${slot}`, { exact: true })).toBeVisible();
+  }
+
+  const reserved = grid.locator('[data-testid="storage-reference"]');
+  await expect(reserved).toHaveCount(3);
+  await expect(reserved.nth(0)).toHaveAttribute('aria-label', /balances.*reserved base slot/);
+  await expect(reserved.nth(0)).toContainText('RESERVED · mapping');
+  await expect(reserved.nth(1)).toContainText('LENGTH · array');
+  await expect(reserved.nth(2)).toContainText('note');
+
+  // The old prose list is gone; the rows carry the teaching copy now.
+  await expect(page.locator('[data-testid="collapsed-spans"]')).toHaveCount(0);
+  await expect(grid).toContainText('keccak-derived slots that exist only at runtime');
+
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+});
+
+test('a reserved slot shows the value the constructor put in it', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('[role="status"]')).toHaveAttribute('data-status', 'ready', {
+    timeout: 60_000,
+  });
+  await page
+    .locator('.cm-content')
+    .fill(
+      'pragma solidity 0.8.36;\ncontract M {\n  uint256[] internal history;\n  string internal note;\n  constructor() {\n    history.push(7);\n    note = "hi";\n  }\n}',
+    );
+  await page.getByRole('button', { name: 'Compile' }).click();
+  const grid = page.getByRole('grid', { name: 'Storage layout' });
+  await expect(grid).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Deploy locally' }).click();
+
+  const reserved = grid.locator('[data-testid="storage-reference"]');
+  await expect(reserved.nth(0)).toContainText('length = 1', { timeout: 60_000 });
+  await expect(reserved.nth(1)).toContainText('"hi"');
+});
+
+test('the default source shows its reserved slots, then their values on deploy', async ({
+  page,
+}) => {
+  await compileFixture(page);
+  const grid = page.getByRole('grid', { name: 'Storage layout' });
+
+  // Slots 0..4 keep their existing meaning; 5..7 are the new reference heads.
+  const reserved = grid.locator('[data-testid="storage-reference"]');
+  await expect(reserved).toHaveCount(3);
+  await expect(reserved.nth(0)).toContainText('balances');
+  await expect(reserved.nth(0)).toContainText('RESERVED · mapping');
+  await expect(reserved.nth(1)).toContainText('history');
+  await expect(reserved.nth(2)).toContainText('note');
+  await expect(grid.getByText('slot 7', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Deploy locally' }).click();
+  await expect(reserved.nth(1)).toContainText('length = 1', { timeout: 60_000 });
+  await expect(reserved.nth(2)).toContainText('"slotscope"');
+  // solc never writes a mapping head, so it stays blank.
+  await expect(reserved.nth(0)).not.toContainText('0x');
 });

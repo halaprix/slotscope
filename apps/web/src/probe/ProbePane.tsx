@@ -5,6 +5,7 @@ import type { useExecutionSession } from '../execute/useExecutionSession';
 import { EventsPanel } from '../execute/EventsPanel';
 import { RuntimeStorage } from '../storage/RuntimeStorage';
 import { StorageGrid } from '../storage/StorageGrid';
+import { buildRuntimeView } from '../storage/runtimeView';
 import { MachineStatePanes } from '../trace/MachineStatePanes';
 import { ObservationList } from '../trace/ObservationList';
 import { ForensicsView } from './ForensicsView';
@@ -50,6 +51,11 @@ export function ProbePane({
   const machineState = useMemo(
     () => (trace === null ? null : replayToCursor(trace.encoded, boundedCursor)),
     [trace, boundedCursor],
+  );
+
+  const storageRuntime = useMemo(
+    () => buildRuntimeView(trace, resolutions, boundedCursor),
+    [trace, resolutions, boundedCursor],
   );
 
   const accessCount = trace?.observations?.storage.length ?? 0;
@@ -104,6 +110,7 @@ export function ProbePane({
             artifact={artifact}
             declaringContracts={result.declaringContracts}
             ownerSuffixByContract={ownerSuffixByContract}
+            runtime={storageRuntime}
           />
           <RuntimeStorage resolutions={resolutions} origin={traceOrigin ?? 'call'} />
         </div>

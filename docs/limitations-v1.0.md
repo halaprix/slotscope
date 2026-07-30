@@ -32,6 +32,11 @@ exactly this:
   outer layout — other contracts' storage is never named with this
   contract's variables.
 - Transient storage accesses never resolve against the persistent layout.
+- Reserved-slot values in the storage grid are the last words _observed_ in
+  the current trace, not post-revert final state: a write inside a frame that
+  later reverted still shows. The row says "last observed", never "final".
+- A keccak-derived slot is never a grid row (it would claim an adjacency near
+  2^256 that it does not have); the runtime panels name those slots instead.
 
 ## Semantics
 

@@ -34,6 +34,7 @@ export type {
   CollapsedStorageSpan,
   StaticLayoutItem,
   StaticStorageLayoutModel,
+  StorageEncoding,
   StorageValueCell,
 } from './static-layout.ts';
 export type { LogObservation } from './executor.ts';

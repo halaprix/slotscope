@@ -47,9 +47,20 @@ describe('public fixture ground truth (blocking cell facts)', () => {
   }
 
   it('materializes exactly the expected cells and slots', () => {
-    expect(model.items.every((item) => item.kind === 'value')).toBe(true);
     expect(model.materializedCellCount).toBe(11);
     expect(model.materializedSlotCount).toBe(5);
+  });
+
+  it('collapses the fixture reference types with their compiler encodings', () => {
+    // The fixture's mapping, dynamic array and string reserve slots 5..7. They
+    // are collapsed, never materialized, so the cell and slot counts above are
+    // unchanged by their presence.
+    const collapsed = model.items.filter((item) => item.kind === 'collapsed');
+    expect(collapsed.map((span) => [span.path, span.startSlot, span.encoding])).toEqual([
+      ['balances', 5n, 'mapping'],
+      ['history', 6n, 'dynamic_array'],
+      ['note', 7n, 'bytes'],
+    ]);
   });
 
   it('packs BaseA and BaseB into slot 0 with byte-exact offsets', () => {
@@ -258,9 +269,53 @@ describe('failure modes and honest collapses', () => {
     expect(model.items[0]).toMatchObject({
       kind: 'collapsed',
       reason: 'unsupported-encoding',
+      encoding: 'mapping',
       startSlot: 7n,
       numberOfBytes: 32n,
     });
+  });
+
+  it('reports the compiler encoding for dynamic arrays, bytes and string', () => {
+    const raw: RawStorageLayout = {
+      storage: [
+        { astId: 1, contract: 'C', label: 'arr', offset: 0, slot: '0', type: 't_arr' },
+        { astId: 2, contract: 'C', label: 'blob', offset: 0, slot: '1', type: 't_bytes' },
+        { astId: 3, contract: 'C', label: 'name', offset: 0, slot: '2', type: 't_string' },
+      ],
+      types: {
+        t_arr: { encoding: 'dynamic_array', label: 'uint256[]', numberOfBytes: '32' },
+        t_bytes: { encoding: 'bytes', label: 'bytes', numberOfBytes: '32' },
+        t_string: { encoding: 'bytes', label: 'string', numberOfBytes: '32' },
+      },
+    };
+    const model = decodeStorageLayout(raw, () => null);
+    expect(model.items.map((item) => item.kind === 'collapsed' && item.encoding)).toEqual([
+      'dynamic_array',
+      'bytes',
+      'bytes',
+    ]);
+  });
+
+  it('marks an oversized inplace leaf as inplace, not as a reference type', () => {
+    const raw: RawStorageLayout = {
+      storage: [{ astId: 1, contract: 'C', label: 'wide', offset: 0, slot: '0', type: 't_wide' }],
+      types: { t_wide: { encoding: 'inplace', label: 'ufixed', numberOfBytes: '64' } },
+    };
+    const model = decodeStorageLayout(raw, () => null);
+    expect(model.items[0]).toMatchObject({
+      kind: 'collapsed',
+      reason: 'unsupported-encoding',
+      encoding: 'inplace',
+      numberOfBytes: 64n,
+    });
+  });
+
+  it('rejects an encoding solc does not emit instead of guessing', () => {
+    const raw: RawStorageLayout = {
+      storage: [{ astId: 1, contract: 'C', label: 'odd', offset: 0, slot: '0', type: 't_odd' }],
+      types: { t_odd: { encoding: 'quantum', label: 'odd', numberOfBytes: '32' } },
+    };
+    expect(() => decodeStorageLayout(raw, () => null)).toThrow(LayoutDecodeError);
   });
 
   it('collapses an unparsable static-array length honestly', () => {

@@ -5,11 +5,17 @@ export interface StorageRuntimeView {
   readonly wordsBySlot: ReadonlyMap<string, string>;
   /** Base variable → how many distinct derived entries this run has named. */
   readonly derivedCountByBase: ReadonlyMap<string, number>;
+  /** Raw Layer-1 facts, so the grid can reconstruct derived slots itself. It
+   * needs the declared-slot set to do that, which only the grid knows. */
+  readonly observations: TraceObservations | null;
+  readonly resolutions: readonly SemanticResolution[];
 }
 
 const EMPTY: StorageRuntimeView = {
   wordsBySlot: new Map(),
   derivedCountByBase: new Map(),
+  observations: null,
+  resolutions: [],
 };
 
 /**
@@ -54,5 +60,5 @@ export function buildRuntimeView(
   const derivedCountByBase = new Map<string, number>();
   for (const [base, labels] of derivedLabels) derivedCountByBase.set(base, labels.size);
 
-  return { wordsBySlot, derivedCountByBase };
+  return { wordsBySlot, derivedCountByBase, observations, resolutions };
 }

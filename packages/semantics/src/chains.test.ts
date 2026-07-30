@@ -13,8 +13,10 @@ contract Corpus {
     uint256[] internal arr;                                             // slot 2
     uint64[] internal packedArr;                                        // slot 3
     mapping(bytes4 => uint256) internal mb;                             // slot 4
+    Nested internal nest;                                               // slot 5..6
 
     struct Pair { uint256 a; uint256 b; }
+    struct Nested { uint256 head; mapping(address => uint256) inner; }
 
     function approve(address owner_, address spender, uint256 value) external {
         allowance[owner_][spender] = value;
@@ -24,6 +26,7 @@ contract Corpus {
     function setArr(uint256 i, uint256 v) external { arr[i] = v; }
     function pushPacked(uint64 v) external { packedArr.push(v); }
     function setMb(bytes4 k, uint256 v) external { mb[k] = v; }
+    function setNested(address k, uint256 v) external { nest.inner[k] = v; }
 }
 `;
 
@@ -138,5 +141,26 @@ describe('keccak-chain resolution (S2, roadmap acceptance)', () => {
     expect(dataWrite!.status).toBe('exact');
     expect(dataWrite!.decodedValues.map((v) => v.display)).toEqual(['7', '0', '0', '0']);
     expect(dataWrite!.decodedValues[0]!.path).toBe('packedArr[0]');
+  });
+});
+
+describe('reference heads nested inside a struct', () => {
+  it('grounds a mapping declared inside a struct, instead of giving up', async () => {
+    const { executor, address, layout } = await deployedCorpus();
+    const result = await executor.call(
+      {
+        toHex: address,
+        dataHex: encodeCall(fn('setNested', ['address', 'uint256']), [OWNER, '42']),
+      },
+      { captureTrace: true },
+    );
+    expect(result.success).toBe(true);
+    const write = resolveAccesses(result.observations!, layout).find((r) => r.kind === 'sstore')!;
+    expect(write.status).toBe('exact');
+    expect(write.label).toBe(`nest.inner[${OWNER}]`);
+    expect(write.baseVariable).toBe('nest.inner');
+    expect(write.decodedValues).toEqual([
+      { path: write.label, typeLabel: 'uint256', display: '42' },
+    ]);
   });
 });

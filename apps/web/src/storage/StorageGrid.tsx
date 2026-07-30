@@ -14,6 +14,13 @@ export interface StorageGridProps {
   ownerSuffixByContract?: ReadonlyMap<string, string>;
   /** What the machine has observed about these slots; null before any run. */
   runtime?: StorageRuntimeView | null;
+  /**
+   * Which address space this grid shows. Transient storage numbers from 0 in
+   * its own space and is discarded when the transaction ends, so it needs its
+   * own copy — and it has no derived children, because Solidity has no
+   * transient reference types.
+   */
+  space?: 'persistent' | 'transient';
 }
 
 const OWNER_CLASSES = ['owner-a', 'owner-b', 'owner-c'];
@@ -81,6 +88,7 @@ export function StorageGrid({
   declaringContracts,
   ownerSuffixByContract,
   runtime = null,
+  space = 'persistent',
 }: StorageGridProps) {
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [focusPos, setFocusPos] = useState<[number, number]>([0, 0]);
@@ -128,14 +136,17 @@ export function StorageGrid({
   // Children attach here, not in buildRows: the gapless invariant is about
   // DECLARED slots, and a keccak-derived slot is not one of them.
   const derived = useMemo(() => {
-    if (decoded === null) return { byParentSlot: new Map<string, DerivedChild[]>(), orphans: [] };
+    // Transient storage has no reference types, so it has no derived slots at
+    // all. Reconstructing against persistent keccaks could only invent a link.
+    if (decoded === null || space === 'transient')
+      return { byParentSlot: new Map<string, DerivedChild[]>(), orphans: [] };
     const declared = new Set(decoded.rows.map((row) => row.slot.toString()));
     return buildDerivedChildren(
       runtime?.observations ?? null,
       runtime?.resolutions ?? [],
       declared,
     );
-  }, [decoded, runtime]);
+  }, [decoded, runtime, space]);
 
   // Roving focus indexes a flat list, so a child row is reachable by arrow keys
   // exactly like a slot row. One entry per navigable row, holding its cell count.
@@ -529,6 +540,14 @@ export function StorageGrid({
           </div>
         )}
       </div>
+
+      {space === 'transient' && (
+        <p className="storage-caption" data-testid="transient-note">
+          {runtime !== null && runtime.wordsBySlot.size > 0
+            ? 'observed during the transaction · discarded when it ended — transient storage does not survive the call'
+            : 'transient storage is empty outside a transaction — run a call to see these slots hold anything'}
+        </p>
+      )}
 
       <p data-testid="byte-direction-legend" className="storage-caption">
         Byte direction: offset 0 is the least-significant (rightmost) byte of each slot; byte 31 is

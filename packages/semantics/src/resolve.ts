@@ -146,6 +146,12 @@ export interface ResolveOptions {
    * Omit to resolve everything (single-frame traces).
    */
   readonly resolvableSteps?: ReadonlySet<number>;
+  /**
+   * solc `transientStorageLayout`. Transient storage is a SEPARATE address
+   * space numbered from 0, so it gets its own index and is never consulted for
+   * a persistent access, nor the persistent index for a transient one.
+   */
+  readonly transientLayout?: RawStorageLayout | null;
 }
 
 /** Transient storage has its own layout, which v0.5 does not request. */
@@ -154,7 +160,7 @@ function transientUnresolved(access: StorageAccessObservation): SemanticResoluti
     ...unresolved(access),
     reasoning: [
       {
-        fact: 'transient storage (TLOAD/TSTORE): the persistent storage layout does not apply, and the transient layout is not requested in v0.5',
+        fact: 'transient storage (TLOAD/TSTORE): the persistent layout does not apply, and this contract declares no transient layout to name it with',
         depth: 0,
       },
     ],
@@ -179,6 +185,8 @@ export function resolveAccesses(
   options?: ResolveOptions,
 ): SemanticResolution[] {
   const index = buildStaticIndex(layout);
+  const transientIndex =
+    options?.transientLayout != null ? buildStaticIndex(options.transientLayout) : null;
   const lastValueBySlot = new Map<string, string>();
   const resolvable = options?.resolvableSteps ?? null;
   // Only outer-frame keccaks may ground derivations: a child frame's hashes
@@ -195,7 +203,13 @@ export function resolveAccesses(
     if (resolvable !== null && !resolvable.has(access.stepIndex)) {
       resolution = nestedFrameUnresolved(access);
     } else if (access.kind === 'tload' || access.kind === 'tstore') {
-      resolution = transientUnresolved(access);
+      // Transient reference types do not exist in Solidity, so a transient
+      // access either lands on a declared slot exactly or stays unresolved.
+      // No keccak grounding is attempted, and never the persistent index.
+      resolution =
+        transientIndex === null
+          ? transientUnresolved(access)
+          : (resolveDirectSlot(access, transientIndex) ?? transientUnresolved(access));
     } else {
       resolution =
         resolveDirectSlot(access, index) ??

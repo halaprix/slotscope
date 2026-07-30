@@ -193,6 +193,7 @@ export async function normalize(
       instructions,
       relations,
       storageLayout: (raw.storageLayout as RawStorageLayout | undefined) ?? null,
+      transientStorageLayout: (raw.transientStorageLayout as RawStorageLayout | undefined) ?? null,
     });
   }
 

@@ -18,6 +18,68 @@ import { SOURCE_PATH } from '@slotscope/compiler';
 import { Utf8IndexMap, type CompilerDiagnostic } from '@slotscope/domain';
 
 /**
+ * Dark theming for CodeMirror's own floating widgets.
+ *
+ * CodeMirror injects its base styles as a StyleModule, so a plain `.cm-tooltip`
+ * rule in app.css loses the cascade at equal specificity and the widget keeps
+ * its stock light background (#f5f5f5) under our light text. A theme extension
+ * is the supported fix: CodeMirror injects it after the base sheet, and
+ * `dark: true` makes it pick dark defaults for anything not named here.
+ */
+const instrumentWidgets = EditorView.theme(
+  {
+    '.cm-tooltip': {
+      background: 'var(--ss-color-raised)',
+      border: '1px solid var(--ss-color-border-strong)',
+      borderRadius: '2px',
+      color: 'var(--ss-color-fg)',
+    },
+    '.cm-tooltip .cm-tooltip-arrow:before': {
+      borderTopColor: 'var(--ss-color-border-strong)',
+      borderBottomColor: 'var(--ss-color-border-strong)',
+    },
+    '.cm-tooltip .cm-tooltip-arrow:after': {
+      borderTopColor: 'var(--ss-color-raised)',
+      borderBottomColor: 'var(--ss-color-raised)',
+    },
+    '.cm-tooltip-lint': { fontSize: 'var(--ss-font-size-micro)', maxWidth: '32rem', padding: '0' },
+    '.cm-diagnostic': {
+      borderLeft: '3px solid var(--ss-color-border-strong)',
+      color: 'var(--ss-color-fg)',
+      padding: '0.35rem 0.6rem',
+    },
+    '.cm-diagnostic-error': { borderLeftColor: 'var(--ss-color-error)' },
+    '.cm-diagnostic-warning': { borderLeftColor: 'var(--ss-color-warning)' },
+    '.cm-diagnostic-info': { borderLeftColor: 'var(--ss-color-label)' },
+    '.cm-diagnosticAction': {
+      background: 'var(--ss-color-surface)',
+      border: '1px solid var(--ss-color-border-strong)',
+      color: 'var(--ss-color-fg)',
+    },
+    // The Ctrl-F panel and its controls.
+    '.cm-panels': {
+      background: 'var(--ss-color-raised)',
+      borderColor: 'var(--ss-color-border-strong)',
+      color: 'var(--ss-color-fg)',
+    },
+    '.cm-panels-bottom': { borderTop: '1px solid var(--ss-color-border-strong)' },
+    '.cm-panels-top': { borderBottom: '1px solid var(--ss-color-border-strong)' },
+    '.cm-textfield': {
+      background: 'var(--ss-color-surface)',
+      border: '1px solid var(--ss-color-border-strong)',
+      color: 'var(--ss-color-fg)',
+    },
+    '.cm-button': {
+      background: 'var(--ss-color-raised)',
+      backgroundImage: 'none',
+      border: '1px solid var(--ss-color-border-strong)',
+      color: 'var(--ss-color-fg)',
+    },
+  },
+  { dark: true },
+);
+
+/**
  * Presentation-only lexical highlighting in the instrument palette.
  * The lezer grammar colors tokens and is NEVER a source of facts — solc
  * output and the AST remain the only semantic truth. Every color holds
@@ -198,6 +260,7 @@ export function SourceEditor({
           history(),
           lintGutter(),
           solidity,
+          instrumentWidgets,
           syntaxHighlighting(instrumentHighlight),
           highlightField,
           spineField,

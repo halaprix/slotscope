@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -106,4 +107,24 @@ test('an abstract artifact is visibly unavailable, never empty-successful', asyn
   await expect(page.locator('[data-testid="assembly-unavailable"]')).toContainText(
     'no deployed bytecode',
   );
+});
+
+test('a diagnostic tooltip is readable on the dark chassis and axe-clean', async ({ page }) => {
+  await page.goto('/');
+  await waitReady(page);
+  await page.locator('.cm-content').fill(invalidSource);
+  await page.getByRole('button', { name: 'Compile' }).click();
+
+  const marker = page.locator('.cm-lint-marker-error');
+  await expect(marker).toHaveCount(1, { timeout: 60_000 });
+  await marker.hover();
+
+  const tooltip = page.locator('.cm-tooltip-lint');
+  await expect(tooltip).toBeVisible();
+  // CodeMirror's own tooltip background is light (#f5f5f5). The instrument theme
+  // must win, or the tooltip renders light text on a light surface.
+  await expect(tooltip).toHaveCSS('background-color', 'rgb(35, 32, 32)');
+
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
 });

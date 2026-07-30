@@ -22,9 +22,9 @@ import { Utf8IndexMap, type CompilerDiagnostic } from '@slotscope/domain';
  *
  * CodeMirror injects its base styles as a StyleModule, so a plain `.cm-tooltip`
  * rule in app.css loses the cascade at equal specificity and the widget keeps
- * its stock light background (#f5f5f5) under our light text. A theme extension
- * is the supported fix: CodeMirror injects it after the base sheet, and
- * `dark: true` makes it pick dark defaults for anything not named here.
+ * its stock light background under our light text. A theme extension is the
+ * supported fix: CodeMirror injects it after the base sheet, and `dark: true`
+ * makes it pick dark defaults for anything not named here.
  */
 const instrumentWidgets = EditorView.theme(
   {

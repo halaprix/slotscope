@@ -4,6 +4,35 @@ All notable changes to SlotScope. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 [roadmap](.resources/slotscope-final-scope-roadmap-v2.0.md) release plan.
 
+## [1.4.0] — unreleased
+
+### Added
+
+- **Keccak-derived slots are visible, written as derivations.** A mapping entry or
+  array element the run touched now appears as a child row under its reserved
+  slot, and its address is written the way the EVM computes it —
+  `keccak(0xaa…, 1)`, or `keccak(0xbb…, keccak(0xaa…, 2))` for a nested hop, or
+  `keccak(3)+2` for an array element. The raw 32-byte slot is a hover detail; the
+  derivation is the identity, because that is the thing worth learning.
+  Entries that were only read are marked read-only — a fact no surface showed
+  before. Parent linkage is slot arithmetic over recorded keccak preimages, never
+  name matching, so a head nested inside a struct attaches with no special case.
+
+### Changed
+
+- **`RuntimeStorage` is now a write log, not a second map.** It lists every write
+  in the order it happened, with step numbers. The grid above is the map; two maps
+  of the same state, ordered differently, only made a reader decide which to
+  believe.
+- Roving focus in the storage grid indexes a flat list of navigable rows, so arrow
+  keys reach a derived child exactly like a declared slot.
+
+### Fixed
+
+- A mapping, dynamic array or `bytes`/`string` declared inside a struct or array
+  element resolved as `unresolved`: the semantics index knew only top-level heads,
+  so `keccak(key ‖ slot)` could not be grounded for a nested one.
+
 ## [1.2.0] — unreleased
 
 ### Added

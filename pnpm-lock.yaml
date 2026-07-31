@@ -108,7 +108,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
       '@vercel/analytics':
-        specifier: ^2.0.1
+        specifier: 2.0.1
         version: 2.0.1(react@19.2.8)
       react:
         specifier: 19.2.8

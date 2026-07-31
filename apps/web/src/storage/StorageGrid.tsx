@@ -3,6 +3,7 @@ import type { CollapsedStorageSpan, ContractArtifact } from '@slotscope/domain';
 import { LayoutDecodeError, decodeStorageLayout } from '@slotscope/layout';
 import { buildRows, type RowSegment } from './buildRows';
 import { ownerChipText } from './ownerChip';
+import { buildDerivedChildren, type DerivedChild } from './derivedRows';
 import { readReference, type ReferenceReading } from './referenceValue';
 import type { StorageRuntimeView } from './runtimeView';
 
@@ -124,6 +125,34 @@ export function StorageGrid({
     return owners;
   }, [decoded, ownerSuffixByContract]);
 
+  // Children attach here, not in buildRows: the gapless invariant is about
+  // DECLARED slots, and a keccak-derived slot is not one of them.
+  const derived = useMemo(() => {
+    if (decoded === null) return { byParentSlot: new Map<string, DerivedChild[]>(), orphans: [] };
+    const declared = new Set(decoded.rows.map((row) => row.slot.toString()));
+    return buildDerivedChildren(
+      runtime?.observations ?? null,
+      runtime?.resolutions ?? [],
+      declared,
+    );
+  }, [decoded, runtime]);
+
+  // Roving focus indexes a flat list, so a child row is reachable by arrow keys
+  // exactly like a slot row. One entry per navigable row, holding its cell count.
+  const focusGeometry = useMemo(() => {
+    const cellCounts: number[] = [];
+    const flatIndexByRow: number[] = [];
+    if (decoded !== null) {
+      for (const row of decoded.rows) {
+        flatIndexByRow.push(cellCounts.length);
+        cellCounts.push(row.segments.length);
+        const kids = derived.byParentSlot.get(row.slot.toString()) ?? [];
+        for (let i = 0; i < kids.length; i += 1) cellCounts.push(1);
+      }
+    }
+    return { cellCounts, flatIndexByRow };
+  }, [decoded, derived]);
+
   if (artifact === null || artifact.storageLayout === null) {
     return (
       <section aria-label="Storage">
@@ -145,11 +174,12 @@ export function StorageGrid({
   function moveFocus(rowDelta: number, cellDelta: number, absolute?: 'home' | 'end') {
     if (decoded === null) return;
     let [row, cellIndex] = focusPos;
-    row = Math.min(Math.max(row + rowDelta, 0), decoded.rows.length - 1);
-    const segments = decoded.rows[row]?.segments ?? [];
+    const counts = focusGeometry.cellCounts;
+    row = Math.min(Math.max(row + rowDelta, 0), counts.length - 1);
+    const cells = counts[row] ?? 1;
     if (absolute === 'home') cellIndex = 0;
-    else if (absolute === 'end') cellIndex = segments.length - 1;
-    else cellIndex = Math.min(Math.max(cellIndex + cellDelta, 0), segments.length - 1);
+    else if (absolute === 'end') cellIndex = cells - 1;
+    else cellIndex = Math.min(Math.max(cellIndex + cellDelta, 0), cells - 1);
     setFocusPos([row, cellIndex]);
     gridRef.current?.querySelector<HTMLElement>(`[data-grid-pos="${row}:${cellIndex}"]`)?.focus();
   }
@@ -203,7 +233,7 @@ export function StorageGrid({
       <div
         role="grid"
         aria-label="Storage layout"
-        aria-rowcount={decoded.rows.length}
+        aria-rowcount={focusGeometry.cellCounts.length}
         className="storage-grid"
         ref={gridRef}
         onKeyDown={onKeyDown}
@@ -226,7 +256,9 @@ export function StorageGrid({
             );
           })}
         </div>
-        {decoded.rows.map((row, rowIndex) => {
+        {decoded.rows.map((row, declaredIndex) => {
+          const rowIndex = focusGeometry.flatIndexByRow[declaredIndex] ?? declaredIndex;
+          const children = derived.byParentSlot.get(row.slot.toString()) ?? [];
           const isSlotPinned = pinnedSlot === row.slot.toString();
           // MSB-first: the record reads in the same direction as the band.
           // A reserved row has exactly one segment; its record replaces the
@@ -419,9 +451,83 @@ export function StorageGrid({
                   </span>
                 </div>
               )}
+              {children.length > 0 && (
+                <div className="storage-derived" data-testid="storage-derived">
+                  <p className="storage-derived-note">
+                    derived · not the next slot — these live at keccak-derived addresses, shown as
+                    the EVM computes them
+                  </p>
+                  {children.map((child, childIndex) => {
+                    const flatIndex = rowIndex + 1 + childIndex;
+                    const isFocused = focusPos[0] === flatIndex && focusPos[1] === 0;
+                    const aria = `${child.rail}: ${child.title}${
+                      child.valueDisplay !== null ? `, last observed ${child.valueDisplay}` : ''
+                    }${child.readOnly ? ', read only in this run' : ''}, ${child.status}`;
+                    return (
+                      <div role="row" className="storage-row storage-derived-row" key={child.slot}>
+                        <div role="rowheader" className="storage-slot-label is-derived-rail">
+                          <span className="storage-slot-number">{child.rail}</span>
+                        </div>
+                        <div
+                          role="gridcell"
+                          data-grid-pos={`${flatIndex}:0`}
+                          tabIndex={isFocused ? 0 : -1}
+                          className={`storage-cell ss-emphasis is-derived${
+                            child.readOnly ? ' is-read-only' : ''
+                          }`}
+                          style={{ gridColumn: gridColumn(0, 32), gridRow: 1 }}
+                          title={`slot 0x${BigInt(child.slot).toString(16)} — ${aria}`}
+                          aria-label={aria}
+                          onFocus={() => {
+                            setFocusPos([flatIndex, 0]);
+                            setDetails(aria);
+                          }}
+                          onClick={() => {
+                            setFocusPos([flatIndex, 0]);
+                            setDetails(aria);
+                          }}
+                        >
+                          <span className="storage-cell-text">
+                            <span className="storage-cell-name">{child.title}</span>
+                            {child.readOnly && (
+                              <span className="storage-reference-eyebrow">read only</span>
+                            )}
+                            {child.valueDisplay !== null && (
+                              <span className="ss-measured">{child.valueDisplay}</span>
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           );
         })}
+        {derived.orphans.length > 0 && (
+          <div role="rowgroup" className="storage-slot-group" data-testid="storage-orphans">
+            <p className="storage-derived-note">
+              touched, but not traceable to a declared slot — the run reached these by means the
+              layout cannot explain
+            </p>
+            {derived.orphans.map((child) => (
+              <div role="row" className="storage-row storage-derived-row" key={child.slot}>
+                <div role="rowheader" className="storage-slot-label is-derived-rail">
+                  <span className="storage-slot-number">{child.title}</span>
+                </div>
+                <div
+                  role="gridcell"
+                  className="storage-cell is-elided"
+                  style={{ gridColumn: gridColumn(0, 32), gridRow: 1 }}
+                  aria-label={`${child.title}: no derivation could be reconstructed`}
+                >
+                  <span className="storage-cell-meta">no derivation reconstructed</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <p data-testid="byte-direction-legend" className="storage-caption">

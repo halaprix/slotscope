@@ -2,12 +2,19 @@ import type { SemanticResolution } from '@slotscope/domain';
 import { MigrationBadge, StatusPill } from '@slotscope/ui';
 
 /**
- * Runtime storage grouping (S5): the slots the last traced execution
- * actually wrote, grouped under the static variable they derive from and
- * carrying their resolved labels — the runtime companion to the static
- * grid. Also how initializer values become visible: a constructor is an
- * execution like any other, so its writes appear here immediately after
- * deploy — never parsed from source, only measured.
+ * The write log (S5): every persistent or transient write the last traced
+ * execution performed, in the order it performed them.
+ *
+ * It deliberately does NOT group by variable. The storage grid above is the
+ * map — declared slots with their reserved heads and keccak-derived children —
+ * and two maps of the same state, ordered differently, make a reader work out
+ * which one to believe. This answers the other question: what happened, and in
+ * what order. A repeated write to one slot appears once per write, because the
+ * sequence is the point.
+ *
+ * Also how initializer values become visible: a constructor is an execution
+ * like any other, so its writes appear here immediately after deploy — never
+ * parsed from source, only measured.
  */
 export function RuntimeStorage({
   resolutions,
@@ -20,46 +27,34 @@ export function RuntimeStorage({
   const writes = resolutions.filter((r) => r.kind === 'sstore' || r.kind === 'tstore');
   if (writes.length === 0) return null;
 
-  const groups = new Map<string, Map<string, SemanticResolution>>();
-  for (const resolution of writes) {
-    const groupKey = resolution.baseVariable ?? '(unresolved)';
-    const labelKey = resolution.label ?? `raw ${resolution.accessId}`;
-    const group = groups.get(groupKey) ?? new Map<string, SemanticResolution>();
-    group.set(labelKey, resolution); // later writes replace earlier: last value wins
-    groups.set(groupKey, group);
-  }
-
   return (
     <section aria-label="Runtime storage" className="ss-runtime-storage" tabIndex={0}>
       <h3>
-        Runtime storage ({origin === 'constructor' ? 'from the constructor' : 'last traced call'})
+        Writes in order ({origin === 'constructor' ? 'from the constructor' : 'last traced call'})
       </h3>
-      {[...groups.entries()].map(([groupName, byLabel]) => (
-        <div key={groupName} className="ss-runtime-group" data-testid="runtime-group">
-          <span className="ss-runtime-var">{groupName}</span>
-          <ul>
-            {[...byLabel.values()].map((resolution) => (
-              <li key={resolution.accessId}>
-                <StatusPill status={resolution.status} />{' '}
-                <code>
-                  {resolution.label ?? 'unresolved slot'}
-                  {resolution.decodedValues.length > 0 && (
-                    <>
-                      {' = '}
-                      <span className="ss-measured">
-                        {resolution.decodedValues.map((value) => value.display).join(' · ')}
-                      </span>
-                    </>
-                  )}
-                </code>
-                {resolution.migration !== null && (
-                  <MigrationBadge migration={resolution.migration} />
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      <ol className="ss-runtime-log">
+        {writes.map((resolution) => (
+          <li key={resolution.accessId} data-testid="runtime-write">
+            <span className="ss-runtime-step">step {resolution.stepIndex}</span>{' '}
+            <StatusPill status={resolution.status} />{' '}
+            <code>
+              {resolution.label ?? 'unresolved slot'}
+              {resolution.kind === 'tstore' && (
+                <span className="ss-runtime-step"> · transient</span>
+              )}
+              {resolution.decodedValues.length > 0 && (
+                <>
+                  {' = '}
+                  <span className="ss-measured">
+                    {resolution.decodedValues.map((value) => value.display).join(' · ')}
+                  </span>
+                </>
+              )}
+            </code>
+            {resolution.migration !== null && <MigrationBadge migration={resolution.migration} />}
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

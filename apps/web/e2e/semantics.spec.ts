@@ -101,11 +101,15 @@ test('nested mappings show the collapsed KeccakFlow and the runtime storage grou
   await expect(flow.locator('[data-depth="2"]').first()).toBeVisible();
   await expect(write.locator('[data-testid="keccak-flow-collapsed"]')).toContainText('collapsed');
 
-  // The runtime group lives in the probe pane's Storage mode.
+  // The write log lives in the probe pane's Storage mode. It is a sequence, not
+  // a second map: the grid above owns the per-variable view.
   await page.getByRole('tab', { name: 'Storage' }).click();
   const runtime = page.getByRole('region', { name: 'Runtime storage' });
   await expect(runtime).toBeVisible();
-  await expect(runtime.locator('[data-testid="runtime-group"]')).toContainText('allowance');
+  await expect(runtime).toContainText('Writes in order');
+  const entry = runtime.locator('[data-testid="runtime-write"]').first();
+  await expect(entry).toContainText('allowance');
+  await expect(entry).toContainText('step ');
   await expect(runtime).toContainText('= 55');
   await expect(runtime.locator('.ss-status-pill.is-exact')).toBeVisible();
 });

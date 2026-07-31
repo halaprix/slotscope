@@ -203,3 +203,35 @@ test('the default source shows its reserved slots, then their values on deploy',
   // solc never writes a mapping head, so it stays blank.
   await expect(reserved.nth(0)).not.toContainText('0x');
 });
+
+test('a mapping entry written by the constructor appears as a keccak-derived child', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('[role="status"]')).toHaveAttribute('data-status', 'ready', {
+    timeout: 60_000,
+  });
+  await page
+    .locator('.cm-content')
+    .fill(
+      'pragma solidity 0.8.36;\ncontract M {\n  mapping(address => uint256) internal balances;\n  constructor() {\n    balances[address(0x1)] = 5;\n  }\n}',
+    );
+  await page.getByRole('button', { name: 'Compile' }).click();
+  const grid = page.getByRole('grid', { name: 'Storage layout' });
+  await expect(grid).toBeVisible({ timeout: 60_000 });
+
+  // Before any run the head is reserved and has no children.
+  await expect(grid.locator('[data-testid="storage-derived"]')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Deploy locally' }).click();
+  const derived = grid.locator('[data-testid="storage-derived"]');
+  await expect(derived).toHaveCount(1, { timeout: 60_000 });
+  // The address is the derivation, written the way the EVM computes it.
+  await expect(derived).toContainText('keccak(');
+  await expect(derived).toContainText('balances[');
+  await expect(derived).toContainText('5');
+  await expect(derived).toContainText('not the next slot');
+
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+});

@@ -276,8 +276,11 @@ export function StorageGrid({
           // prose that used to live under "Not expanded".
           const head = row.segments[0];
           const referenceSpan = head?.kind === 'reference' ? head.span : null;
-          const derivedSeen =
-            referenceSpan === null ? 0 : (runtime?.derivedCountByBase.get(referenceSpan.path) ?? 0);
+          // The same count that drives the child rows below, so the chip and
+          // the rows can never disagree. Counting resolutions by baseVariable
+          // instead double-counted a dynamic array's own length slot (read on
+          // entry, written on exit) as if it were a second entry.
+          const derivedSeen = children.length;
           const recordCells = row.segments
             .filter((segment) => segment.kind === 'value')
             .map((segment) => (segment as Extract<RowSegment, { kind: 'value' }>).cell)

@@ -180,6 +180,15 @@ test('a reserved slot shows the value the constructor put in it', async ({ page 
   const reserved = grid.locator('[data-testid="storage-reference"]');
   await expect(reserved.nth(0)).toContainText('length = 1', { timeout: 60_000 });
   await expect(reserved.nth(1)).toContainText('"hi"');
+
+  // A single push touches two slots (the length it rewrites, plus the new
+  // element) but names only one derived entry — the length slot is the
+  // reserved slot itself, not a derived one, and must not be double-counted.
+  const historyRecord = grid
+    .locator('[data-testid="storage-record"]')
+    .filter({ hasText: 'history' });
+  await expect(historyRecord).toContainText('1 entry seen');
+  await expect(historyRecord).not.toContainText('2 entries seen');
 });
 
 test('the default source shows its reserved slots, then their values on deploy', async ({

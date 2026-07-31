@@ -3,8 +3,6 @@ import type { SemanticResolution, TraceObservations } from '@slotscope/domain';
 export interface StorageRuntimeView {
   /** Decimal slot → the last 32-byte word observed at or before the cursor. */
   readonly wordsBySlot: ReadonlyMap<string, string>;
-  /** Base variable → how many distinct derived entries this run has named. */
-  readonly derivedCountByBase: ReadonlyMap<string, number>;
   /** Raw Layer-1 facts, so the grid can reconstruct derived slots itself. It
    * needs the declared-slot set to do that, which only the grid knows. */
   readonly observations: TraceObservations | null;
@@ -13,7 +11,6 @@ export interface StorageRuntimeView {
 
 const EMPTY: StorageRuntimeView = {
   wordsBySlot: new Map(),
-  derivedCountByBase: new Map(),
   observations: null,
   resolutions: [],
 };
@@ -49,16 +46,5 @@ export function buildRuntimeView(
     }
   }
 
-  const derivedLabels = new Map<string, Set<string>>();
-  for (const resolution of resolutions) {
-    const base = resolution.baseVariable;
-    if (base === null) continue;
-    const labels = derivedLabels.get(base) ?? new Set<string>();
-    labels.add(resolution.label ?? resolution.accessId);
-    derivedLabels.set(base, labels);
-  }
-  const derivedCountByBase = new Map<string, number>();
-  for (const [base, labels] of derivedLabels) derivedCountByBase.set(base, labels.size);
-
-  return { wordsBySlot, derivedCountByBase, observations, resolutions };
+  return { wordsBySlot, observations, resolutions };
 }

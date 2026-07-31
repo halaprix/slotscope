@@ -1,4 +1,4 @@
-import type { SemanticResolution, StorageAccessObservation } from '@slotscope/domain';
+import type { StorageAccessObservation } from '@slotscope/domain';
 import { describe, expect, it } from 'vitest';
 import { buildRuntimeView } from './runtimeView';
 
@@ -17,28 +17,10 @@ function trace(storage: StorageAccessObservation[]) {
   return { observations: { keccak: [], storage } };
 }
 
-function resolution(partial: Partial<SemanticResolution>): SemanticResolution {
-  return {
-    accessId: 'step-0',
-    stepIndex: 0,
-    kind: 'sstore',
-    status: 'exact',
-    label: null,
-    decodedValues: [],
-    reasoning: [],
-    baseVariable: null,
-    accessCostNote: null,
-    migration: null,
-    previousValueHex: null,
-    ...partial,
-  };
-}
-
 describe('buildRuntimeView', () => {
   it('is empty without a trace', () => {
     const view = buildRuntimeView(null, [], 0);
     expect(view.wordsBySlot.size).toBe(0);
-    expect(view.derivedCountByBase.size).toBe(0);
   });
 
   it('keys words by decimal slot and lets the last observation win', () => {
@@ -78,20 +60,5 @@ describe('buildRuntimeView', () => {
       9,
     );
     expect(view.wordsBySlot.get('1')).toBe(`${'0'.repeat(63)}4`);
-  });
-
-  it('counts distinct derived entries per base variable', () => {
-    const view = buildRuntimeView(
-      trace([]),
-      [
-        resolution({ baseVariable: 'balances', label: 'balances[0x01]' }),
-        resolution({ baseVariable: 'balances', label: 'balances[0x01]' }),
-        resolution({ baseVariable: 'balances', label: 'balances[0x02]' }),
-        resolution({ baseVariable: null, label: 'raw' }),
-      ],
-      9,
-    );
-    expect(view.derivedCountByBase.get('balances')).toBe(2);
-    expect(view.derivedCountByBase.has('raw')).toBe(false);
   });
 });

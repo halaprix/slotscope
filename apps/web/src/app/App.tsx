@@ -37,6 +37,7 @@ import { InstrumentHeader } from './InstrumentHeader';
 import { ChallengePane } from '../challenges/ChallengePane';
 import { OnboardingTour } from '../onboarding/OnboardingTour';
 import { CommandPalette, type PaletteCommand } from '../palette/CommandPalette';
+import { Analytics } from '@vercel/analytics/react';
 import { useOwnerHues, useRelationHighlights } from './hooks';
 import { buildRelationIndex } from './relationIndex';
 import { resolveSelection } from './selectArtifact';
@@ -703,6 +704,7 @@ export function App() {
       <p aria-live="polite" data-testid="relation-announcement" className="visually-hidden-live">
         {announcement}
       </p>
+      <Analytics />
     </main>
   );
 }

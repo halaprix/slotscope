@@ -204,6 +204,28 @@ describe('transient storage is its own address space (v1.5)', () => {
     expect(tstores[0]!.label).not.toBe('persistent');
   });
 
+  it('never gives a transient write the persistent write from the same slot as its previous value', async () => {
+    // Regression: previousValueHex was tracked in one Map keyed by slotHex
+    // alone, shared across both spaces. persistent=1 (sstore, slot 0) runs
+    // before lock=9 (tstore, slot 0) — the same slot NUMBER in a DIFFERENT
+    // space — so a shared map would incorrectly hand lock the persistent
+    // word as its "previous" value instead of leaving it null (first touch).
+    const { executor, address, layout, transientLayout } = await deployContract(
+      TRANSIENT_SOURCE,
+      'Tr',
+    );
+    const result = await executor.call(
+      { toHex: address, dataHex: encodeCall(fn('run', []), []) },
+      { captureTrace: true },
+    );
+    const resolutions = resolveAccesses(result.observations!, layout, { transientLayout });
+
+    const sstore = resolutions.find((r) => r.kind === 'sstore')!;
+    expect(sstore.previousValueHex).toBeNull();
+    const lockWrite = resolutions.find((r) => r.kind === 'tstore' && r.label === 'lock')!;
+    expect(lockWrite.previousValueHex).toBeNull();
+  });
+
   it('leaves a transient access unresolved when no transient layout is supplied', async () => {
     const { executor, address, layout } = await deployContract(TRANSIENT_SOURCE, 'Tr');
     const result = await executor.call(

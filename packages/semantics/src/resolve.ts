@@ -187,7 +187,15 @@ export function resolveAccesses(
   const index = buildStaticIndex(layout);
   const transientIndex =
     options?.transientLayout != null ? buildStaticIndex(options.transientLayout) : null;
+  // Keyed by space + slot, never slot alone: persistent and transient storage
+  // are separate address spaces that both number from 0, so a bare slotHex
+  // key would let a persistent word leak in as a transient access's "previous
+  // value" (and vice versa) whenever the two spaces touch the same slot.
   const lastValueBySlot = new Map<string, string>();
+  function historyKey(access: StorageAccessObservation): string {
+    const space = access.kind === 'tload' || access.kind === 'tstore' ? 't' : 'p';
+    return `${space}:${access.slotHex}`;
+  }
   const resolvable = options?.resolvableSteps ?? null;
   // Only outer-frame keccaks may ground derivations: a child frame's hashes
   // must never name this contract's slots.
@@ -222,14 +230,14 @@ export function resolveAccesses(
       resolution,
       access,
       index,
-      lastValueBySlot.get(access.slotHex) ?? null,
+      lastValueBySlot.get(historyKey(access)) ?? null,
     );
     resolution = {
       ...resolution,
       accessCostNote: accessCostNote(access.kind, access.cold),
-      previousValueHex: lastValueBySlot.get(access.slotHex) ?? null,
+      previousValueHex: lastValueBySlot.get(historyKey(access)) ?? null,
     };
-    if (access.valueHex !== null) lastValueBySlot.set(access.slotHex, access.valueHex);
+    if (access.valueHex !== null) lastValueBySlot.set(historyKey(access), access.valueHex);
     return resolution;
   });
 }

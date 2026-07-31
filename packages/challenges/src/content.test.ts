@@ -45,6 +45,7 @@ function compileArtifact(challenge: ChallengeDefinition): ContractArtifact {
     instructions: [],
     relations: [],
     storageLayout: raw.storageLayout,
+    transientStorageLayout: null,
   };
 }
 

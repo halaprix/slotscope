@@ -96,6 +96,12 @@ export interface ContractArtifact {
   readonly instructions: readonly AssemblyInstruction[];
   readonly relations: readonly SourceAssemblyRelation[];
   readonly storageLayout: RawStorageLayout | null;
+  /**
+   * solc `transientStorageLayout` (EIP-1153). A separate address space with
+   * its own slot numbering from 0 — never merge it with `storageLayout`.
+   * Value types only: Solidity rejects transient mappings, structs and arrays.
+   */
+  readonly transientStorageLayout: RawStorageLayout | null;
 }
 
 export interface CompilationResult {

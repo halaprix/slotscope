@@ -31,7 +31,10 @@ exactly this:
 - Cross-frame accesses (nested CALL frames) stay UNRESOLVED against the
   outer layout — other contracts' storage is never named with this
   contract's variables.
-- Transient storage accesses never resolve against the persistent layout.
+- Transient storage accesses resolve against the contract's own
+  `transientStorageLayout`, never against the persistent one: the two are
+  separate address spaces that both number from 0. A contract that declares no
+  transient variables leaves its transient accesses honestly unresolved.
 - Reserved-slot values in the storage grid are the last words _observed_ in
   the current trace, not post-revert final state: a write inside a frame that
   later reverted still shows. The row says "last observed", never "final".

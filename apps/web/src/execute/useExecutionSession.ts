@@ -117,6 +117,7 @@ export function useExecutionSession({
     );
     return resolveAccesses(trace.observations, artifact.storageLayout, {
       resolvableSteps: outerSteps,
+      transientLayout: artifact.transientStorageLayout,
     });
   }, [trace, artifact]);
 

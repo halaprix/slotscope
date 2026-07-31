@@ -259,3 +259,55 @@ describe('normalize failure modes', () => {
     expect(relations[5]?.mapped).toBe(true);
   });
 });
+
+describe('transient storage layout (v1.5)', () => {
+  it('carries solc transientStorageLayout onto the artifact, separate from storage', async () => {
+    const output: SolcOutput = {
+      contracts: {
+        'Main.sol': {
+          T: {
+            storageLayout: { storage: [], types: {} },
+            // Transient numbering is its OWN space: this slot 0 is not the
+            // persistent slot 0 and must never be merged with it.
+            transientStorageLayout: {
+              storage: [
+                {
+                  astId: 5,
+                  contract: 'Main.sol:T',
+                  label: 'lock',
+                  offset: 0,
+                  slot: '0',
+                  type: 't_uint256',
+                },
+              ],
+              types: { t_uint256: { encoding: 'inplace', label: 'uint256', numberOfBytes: '32' } },
+            },
+            evm: { deployedBytecode: { object: '00', opcodes: 'STOP', sourceMap: '0:1:0:-:0' } },
+          },
+        },
+      },
+    } as unknown as SolcOutput;
+    const result = await normalize('job-t', 'pragma solidity 0.8.36;\ncontract T {}\n', output);
+    const artifact = result.artifacts[0]!;
+    expect(artifact.transientStorageLayout?.storage[0]).toMatchObject({
+      label: 'lock',
+      slot: '0',
+    });
+    expect(artifact.storageLayout?.storage).toEqual([]);
+  });
+
+  it('is null when solc reports no transient layout', async () => {
+    const output: SolcOutput = {
+      contracts: {
+        'Main.sol': {
+          P: {
+            storageLayout: { storage: [], types: {} },
+            evm: { deployedBytecode: { object: '00', opcodes: 'STOP', sourceMap: '0:1:0:-:0' } },
+          },
+        },
+      },
+    } as unknown as SolcOutput;
+    const result = await normalize('job-p', 'pragma solidity 0.8.36;\ncontract P {}\n', output);
+    expect(result.artifacts[0]!.transientStorageLayout).toBeNull();
+  });
+});

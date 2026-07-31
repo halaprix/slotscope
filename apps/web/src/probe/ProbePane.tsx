@@ -11,7 +11,7 @@ import { ObservationList } from '../trace/ObservationList';
 import { ForensicsView } from './ForensicsView';
 import { LiveStorageStrip } from './LiveStorageStrip';
 
-export type ProbeMode = 'storage' | 'trace';
+export type ProbeMode = 'storage' | 'transient' | 'trace';
 export type ProbeTab = 'accesses' | 'state' | 'events' | 'forensics';
 
 /**
@@ -44,13 +44,30 @@ export function ProbePane({
   ownerChipText: (contract: string) => string;
 }) {
   const { trace, traceOrigin, cursor, setCursor, resolutions, outcome, callCount } = session;
-  const effectiveMode: ProbeMode = trace === null ? 'storage' : mode;
+  // Transient storage is a separate address space: its own layout, its own
+  // runtime view, never merged with the persistent grid.
+  const transientLayout = artifact?.transientStorageLayout ?? null;
+  const hasTransient = (transientLayout?.storage.length ?? 0) > 0;
+  const transientArtifact = useMemo(
+    () =>
+      artifact === null || transientLayout === null
+        ? null
+        : { ...artifact, storageLayout: transientLayout },
+    [artifact, transientLayout],
+  );
+  const effectiveMode: ProbeMode =
+    mode === 'transient' && hasTransient ? mode : trace === null ? 'storage' : mode;
   const boundedCursor =
     trace === null ? 0 : Math.min(Math.max(cursor, 0), trace.encoded.stepCount - 1);
 
   const machineState = useMemo(
     () => (trace === null ? null : replayToCursor(trace.encoded, boundedCursor)),
     [trace, boundedCursor],
+  );
+
+  const transientRuntime = useMemo(
+    () => buildRuntimeView(trace, resolutions, boundedCursor, 'transient'),
+    [trace, resolutions, boundedCursor],
   );
 
   const storageRuntime = useMemo(
@@ -91,6 +108,9 @@ export function ProbePane({
       <div className="ss-pane-head">
         <div role="tablist" aria-label="Probe pane mode" className="ss-probe-modes">
           {modeButton('storage', 'Storage')}
+          {/* Present only when the contract declares transient variables, so the
+              control itself is compiler truth rather than a UI guess. */}
+          {hasTransient && modeButton('transient', 'Transient')}
           {modeButton('trace', 'Trace', trace === null)}
         </div>
         {outcome !== null && (
@@ -113,6 +133,19 @@ export function ProbePane({
             runtime={storageRuntime}
           />
           <RuntimeStorage resolutions={resolutions} origin={traceOrigin ?? 'call'} />
+        </div>
+      )}
+
+      {effectiveMode === 'transient' && transientArtifact !== null && (
+        <div className="ss-probe-body">
+          <StorageGrid
+            key={`tra-${result.jobId}`}
+            artifact={transientArtifact}
+            declaringContracts={result.declaringContracts}
+            ownerSuffixByContract={ownerSuffixByContract}
+            runtime={transientRuntime}
+            space="transient"
+          />
         </div>
       )}
 

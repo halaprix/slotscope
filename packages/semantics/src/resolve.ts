@@ -146,6 +146,12 @@ export interface ResolveOptions {
    * Omit to resolve everything (single-frame traces).
    */
   readonly resolvableSteps?: ReadonlySet<number>;
+  /**
+   * solc `transientStorageLayout`. Transient storage is a SEPARATE address
+   * space numbered from 0, so it gets its own index and is never consulted for
+   * a persistent access, nor the persistent index for a transient one.
+   */
+  readonly transientLayout?: RawStorageLayout | null;
 }
 
 /** Transient storage has its own layout, which v0.5 does not request. */
@@ -154,7 +160,7 @@ function transientUnresolved(access: StorageAccessObservation): SemanticResoluti
     ...unresolved(access),
     reasoning: [
       {
-        fact: 'transient storage (TLOAD/TSTORE): the persistent storage layout does not apply, and the transient layout is not requested in v0.5',
+        fact: 'transient storage (TLOAD/TSTORE): the persistent layout does not apply, and this contract declares no transient layout to name it with',
         depth: 0,
       },
     ],
@@ -179,7 +185,17 @@ export function resolveAccesses(
   options?: ResolveOptions,
 ): SemanticResolution[] {
   const index = buildStaticIndex(layout);
+  const transientIndex =
+    options?.transientLayout != null ? buildStaticIndex(options.transientLayout) : null;
+  // Keyed by space + slot, never slot alone: persistent and transient storage
+  // are separate address spaces that both number from 0, so a bare slotHex
+  // key would let a persistent word leak in as a transient access's "previous
+  // value" (and vice versa) whenever the two spaces touch the same slot.
   const lastValueBySlot = new Map<string, string>();
+  function historyKey(access: StorageAccessObservation): string {
+    const space = access.kind === 'tload' || access.kind === 'tstore' ? 't' : 'p';
+    return `${space}:${access.slotHex}`;
+  }
   const resolvable = options?.resolvableSteps ?? null;
   // Only outer-frame keccaks may ground derivations: a child frame's hashes
   // must never name this contract's slots.
@@ -195,7 +211,13 @@ export function resolveAccesses(
     if (resolvable !== null && !resolvable.has(access.stepIndex)) {
       resolution = nestedFrameUnresolved(access);
     } else if (access.kind === 'tload' || access.kind === 'tstore') {
-      resolution = transientUnresolved(access);
+      // Transient reference types do not exist in Solidity, so a transient
+      // access either lands on a declared slot exactly or stays unresolved.
+      // No keccak grounding is attempted, and never the persistent index.
+      resolution =
+        transientIndex === null
+          ? transientUnresolved(access)
+          : (resolveDirectSlot(access, transientIndex) ?? transientUnresolved(access));
     } else {
       resolution =
         resolveDirectSlot(access, index) ??
@@ -208,14 +230,14 @@ export function resolveAccesses(
       resolution,
       access,
       index,
-      lastValueBySlot.get(access.slotHex) ?? null,
+      lastValueBySlot.get(historyKey(access)) ?? null,
     );
     resolution = {
       ...resolution,
       accessCostNote: accessCostNote(access.kind, access.cold),
-      previousValueHex: lastValueBySlot.get(access.slotHex) ?? null,
+      previousValueHex: lastValueBySlot.get(historyKey(access)) ?? null,
     };
-    if (access.valueHex !== null) lastValueBySlot.set(access.slotHex, access.valueHex);
+    if (access.valueHex !== null) lastValueBySlot.set(historyKey(access), access.valueHex);
     return resolution;
   });
 }

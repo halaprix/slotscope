@@ -54,6 +54,21 @@ export function compileStorageLayout(sourceUtf8: string, contractName: string): 
   ]).storageLayout;
 }
 
+/**
+ * Transient storage layout (EIP-1153): a separate address space numbered from
+ * 0. Null when the contract declares no transient variables.
+ */
+export function compileTransientStorageLayout(
+  sourceUtf8: string,
+  contractName: string,
+): RawStorageLayout | null {
+  return (
+    compileSelection<{ transientStorageLayout?: RawStorageLayout }>(sourceUtf8, contractName, [
+      'transientStorageLayout',
+    ]).transientStorageLayout ?? null
+  );
+}
+
 /** Minimal nonpayable AbiFunction with positional argument names. */
 export function fn(name: string, types: string[] = []): AbiFunction {
   return {
@@ -69,6 +84,7 @@ export interface DeployedContract {
   readonly executor: EthereumJsExecutor;
   readonly address: string;
   readonly layout: RawStorageLayout;
+  readonly transientLayout: RawStorageLayout | null;
 }
 
 /** Compile, deploy, and hand back the executor, address, and layout. */
@@ -87,6 +103,7 @@ export async function deployContract(
     executor,
     address: deployed.createdAddressHex,
     layout: compileStorageLayout(sourceUtf8, contractName),
+    transientLayout: compileTransientStorageLayout(sourceUtf8, contractName),
   };
 }
 

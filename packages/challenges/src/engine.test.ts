@@ -61,6 +61,7 @@ async function bankRunner(): Promise<{
     instructions: [],
     relations: [],
     storageLayout: layout,
+    transientStorageLayout: null,
   } as Parameters<typeof deriveExpected>[1];
   const run: RunCalls = async (calls) => {
     let last;

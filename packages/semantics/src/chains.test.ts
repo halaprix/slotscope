@@ -164,3 +164,76 @@ describe('reference heads nested inside a struct', () => {
     ]);
   });
 });
+
+const TRANSIENT_SOURCE = `// SPDX-License-Identifier: MIT
+pragma solidity 0.8.36;
+
+contract Tr {
+    uint256 internal persistent;                 // persistent slot 0
+    uint256 internal transient lock;             // transient slot 0 — a DIFFERENT space
+    address internal transient who;              // transient slot 1
+
+    function run() external {
+        persistent = 1;
+        lock = 9;
+        who = msg.sender;
+    }
+}
+`;
+
+describe('transient storage is its own address space (v1.5)', () => {
+  it('names a transient write from the transient layout, never the persistent one', async () => {
+    const { executor, address, layout, transientLayout } = await deployContract(
+      TRANSIENT_SOURCE,
+      'Tr',
+    );
+    const result = await executor.call(
+      { toHex: address, dataHex: encodeCall(fn('run', []), []) },
+      { captureTrace: true },
+    );
+    expect(result.success).toBe(true);
+    const resolutions = resolveAccesses(result.observations!, layout, { transientLayout });
+
+    const tstores = resolutions.filter((r) => r.kind === 'tstore');
+    expect(tstores.map((r) => r.label)).toEqual(['lock', 'who']);
+    expect(tstores.every((r) => r.status === 'exact')).toBe(true);
+
+    // Both spaces have a slot 0. The persistent write must keep its own name.
+    const sstore = resolutions.find((r) => r.kind === 'sstore')!;
+    expect(sstore.label).toBe('persistent');
+    expect(tstores[0]!.label).not.toBe('persistent');
+  });
+
+  it('never gives a transient write the persistent write from the same slot as its previous value', async () => {
+    // Regression: previousValueHex was tracked in one Map keyed by slotHex
+    // alone, shared across both spaces. persistent=1 (sstore, slot 0) runs
+    // before lock=9 (tstore, slot 0) — the same slot NUMBER in a DIFFERENT
+    // space — so a shared map would incorrectly hand lock the persistent
+    // word as its "previous" value instead of leaving it null (first touch).
+    const { executor, address, layout, transientLayout } = await deployContract(
+      TRANSIENT_SOURCE,
+      'Tr',
+    );
+    const result = await executor.call(
+      { toHex: address, dataHex: encodeCall(fn('run', []), []) },
+      { captureTrace: true },
+    );
+    const resolutions = resolveAccesses(result.observations!, layout, { transientLayout });
+
+    const sstore = resolutions.find((r) => r.kind === 'sstore')!;
+    expect(sstore.previousValueHex).toBeNull();
+    const lockWrite = resolutions.find((r) => r.kind === 'tstore' && r.label === 'lock')!;
+    expect(lockWrite.previousValueHex).toBeNull();
+  });
+
+  it('leaves a transient access unresolved when no transient layout is supplied', async () => {
+    const { executor, address, layout } = await deployContract(TRANSIENT_SOURCE, 'Tr');
+    const result = await executor.call(
+      { toHex: address, dataHex: encodeCall(fn('run', []), []) },
+      { captureTrace: true },
+    );
+    const tstore = resolveAccesses(result.observations!, layout).find((r) => r.kind === 'tstore')!;
+    expect(tstore.status).toBe('unresolved');
+    expect(tstore.label).toBeNull();
+  });
+});

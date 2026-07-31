@@ -4,6 +4,32 @@ All notable changes to SlotScope. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 [roadmap](.resources/slotscope-final-scope-roadmap-v2.0.md) release plan.
 
+## [1.5.0] — unreleased
+
+### Added
+
+- **Transient storage is a first-class address space.** Contracts that declare
+  `transient` variables get their own tab with their own grid. It is never merged
+  with persistent storage, because both spaces number from 0 and slot 0 means two
+  different things depending on which one you are in — keeping them apart is the
+  lesson. The declared slots are visible before any run, since the layout is
+  compiler truth even when nothing has executed; after a call the observed values
+  stay on screen carrying the fact that transient storage was discarded when the
+  transaction ended.
+- Transient accesses are now **named**. `tload`/`tstore` resolve against the
+  contract's own `transientStorageLayout`, so a transient write shows its variable
+  instead of a bare slot.
+
+### Changed
+
+- `ContractArtifact` carries `transientStorageLayout`, and the Standard JSON input
+  requests it. The locked-input snapshot moved deliberately; fixture goldens verify
+  unchanged, confirming the added selection changes what solc reports rather than
+  what it compiles.
+- `docs/limitations-v1.0.md` no longer says transient accesses cannot resolve. They
+  resolve against the transient layout, and only a contract that declares none
+  leaves them honestly unresolved.
+
 ## [1.4.0] — unreleased
 
 ### Added

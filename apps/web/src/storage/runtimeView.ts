@@ -32,14 +32,21 @@ export function buildRuntimeView(
   trace: { observations: TraceObservations | null } | null,
   resolutions: readonly SemanticResolution[],
   cursor: number,
+  /**
+   * Which address space to read. Transient storage is numbered from 0 in its
+   * own space, so mixing the kinds would put one space's words on the other's
+   * slots.
+   */
+  space: 'persistent' | 'transient' = 'persistent',
 ): StorageRuntimeView {
   if (trace === null && resolutions.length === 0) return EMPTY;
 
   const wordsBySlot = new Map<string, string>();
   const observations = trace?.observations ?? null;
   if (observations !== null) {
+    const wanted = space === 'transient' ? ['tload', 'tstore'] : ['sload', 'sstore'];
     for (const access of observations.storage) {
-      if (access.kind === 'tload' || access.kind === 'tstore') continue;
+      if (!wanted.includes(access.kind)) continue;
       if (access.stepIndex > cursor) continue;
       if (access.valueHex === null) continue;
       wordsBySlot.set(BigInt(`0x${access.slotHex}`).toString(), access.valueHex);

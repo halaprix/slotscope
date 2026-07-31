@@ -18,6 +18,7 @@ export function makeArtifact(overrides: Partial<ContractArtifact>): ContractArti
     instructions: [],
     relations: [],
     storageLayout: null,
+    transientStorageLayout: null,
     ...overrides,
   };
 }

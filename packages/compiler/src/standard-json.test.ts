@@ -17,6 +17,7 @@ describe('fixed Standard JSON input', () => {
             '*': [
               'abi',
               'storageLayout',
+              'transientStorageLayout',
               'evm.bytecode.object',
               'evm.deployedBytecode.object',
               'evm.deployedBytecode.opcodes',

@@ -62,3 +62,30 @@ describe('buildRuntimeView', () => {
     expect(view.wordsBySlot.get('1')).toBe(`${'0'.repeat(63)}4`);
   });
 });
+
+describe('address-space filter (v1.5)', () => {
+  it('reads only the kinds belonging to the requested space', () => {
+    const trace = {
+      observations: {
+        keccak: [],
+        storage: [
+          access(0, 'sstore', SLOT_1, `${'0'.repeat(63)}1`),
+          access(1, 'tstore', SLOT_1, `${'0'.repeat(63)}2`),
+        ],
+      },
+    };
+    // Both spaces number from 0, so mixing kinds would put one space's word on
+    // the other space's slot.
+    expect(buildRuntimeView(trace, [], 9).wordsBySlot.get('1')).toBe(`${'0'.repeat(63)}1`);
+    expect(buildRuntimeView(trace, [], 9, 'transient').wordsBySlot.get('1')).toBe(
+      `${'0'.repeat(63)}2`,
+    );
+  });
+
+  it('leaves the transient view empty when only persistent slots were touched', () => {
+    const trace = {
+      observations: { keccak: [], storage: [access(0, 'sstore', SLOT_1, `${'0'.repeat(63)}1`)] },
+    };
+    expect(buildRuntimeView(trace, [], 9, 'transient').wordsBySlot.size).toBe(0);
+  });
+});

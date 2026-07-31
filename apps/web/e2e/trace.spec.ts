@@ -42,6 +42,14 @@ test('the trace pane shows machine state at the cursor (X5)', async ({ page }) =
   await expect(facts).toContainText('#6');
   const stackHeading = await page.locator('[data-testid="trace-stack"] h3').textContent();
   expect(stackHeading).toMatch(/Stack \([1-9]\d*\)/);
+
+  // Regression: a full 32-byte word must stay inside its own pane, never
+  // bleeding into Memory or Calldata beside it (missing `.ss-trace-panes`
+  // selector scoping once let long hex words render unclipped).
+  const stackPane = page.locator('[data-testid="trace-stack"]');
+  const paneRight = (await stackPane.boundingBox())!.x + (await stackPane.boundingBox())!.width;
+  const wordBox = await stackPane.locator('li code').first().boundingBox();
+  expect(wordBox!.x + wordBox!.width).toBeLessThanOrEqual(paneRight + 1);
 });
 
 test('step modes navigate the timeline by keyboard (X6)', async ({ page }) => {

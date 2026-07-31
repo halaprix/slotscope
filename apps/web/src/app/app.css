@@ -1463,13 +1463,6 @@ input[readonly] {
 }
 
 /* ===== Trace inspector ===== */
-.ss-trace {
-  border: var(--ss-border);
-  border-radius: var(--ss-radius);
-  padding: var(--ss-space-2);
-  margin-top: var(--ss-space-2);
-}
-
 .ss-trace-scrub {
   display: flex;
   align-items: center;
@@ -1490,7 +1483,7 @@ input[readonly] {
   margin-top: var(--ss-space-2);
 }
 
-.ss-trace h3 {
+.ss-trace-panes h3 {
   font-family: var(--ss-font-ui);
   font-size: 0.72rem;
   letter-spacing: var(--ss-tracking-label);
@@ -1499,7 +1492,7 @@ input[readonly] {
   margin: var(--ss-space-2) 0 var(--ss-space-1);
 }
 
-.ss-trace ol {
+.ss-trace-panes ol {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1510,14 +1503,14 @@ input[readonly] {
   border: var(--ss-border);
 }
 
-.ss-trace li {
+.ss-trace-panes li {
   display: flex;
   gap: var(--ss-space-2);
   padding: 1px var(--ss-space-1);
   overflow: hidden;
 }
 
-.ss-trace li code {
+.ss-trace-panes li code {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
